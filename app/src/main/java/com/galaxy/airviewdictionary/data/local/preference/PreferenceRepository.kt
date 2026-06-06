@@ -139,7 +139,9 @@ class PreferenceRepository @Inject constructor(@ApplicationContext val context: 
 
     val translationKitTypeFlow: Flow<TranslationKitType> = preferenceFlow.map { preferences ->
         val translationKitTypeString = preferences[TRANSLATION_KIT_TYPE]
-        translationKitTypeString?.let { TranslationKitType.valueOf(translationKitTypeString) } ?: TranslationKitType.GOOGLE
+		translationKitTypeString?.let { 
+			runCatching { TranslationKitType.valueOf(translationKitTypeString) }.getOrNull()
+		} ?: TranslationKitType.ML_KIT
     }
 
     val dragHandleDockingFlow: Flow<Boolean> = preferenceFlow.map { preferences ->

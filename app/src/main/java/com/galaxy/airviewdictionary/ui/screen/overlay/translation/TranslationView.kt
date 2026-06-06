@@ -87,6 +87,8 @@ import javax.inject.Singleton
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+import com.galaxy.airviewdictionary.data.remote.translation.TranslationKitType
+import androidx.compose.material.icons.filled.PhoneAndroid
 
 /**
  * 번역 뷰
@@ -579,16 +581,21 @@ open class TranslationView : OverlayView() {
                             }
 
                             // 번역 kit 이미지
-                            Image(
-                                painter = painterResource(id = translation.translationKitType!!.logoResourceId),
-                                contentDescription = "Translated by ${translation.translationKitType}",
-                                modifier = Modifier
-                                    .sizeIn(
-//                                        maxWidth = 40.dp,
-                                        maxHeight = 16.dp,
-                                    ),
-                                contentScale = ContentScale.Fit,
-                            )
+							if (translation.translationKitType == TranslationKitType.ML_KIT) {
+								Icon(
+									imageVector = Icons.Default.PhoneAndroid,
+									contentDescription = "Translated by ML Kit",
+									tint = Color(0xFF888888),
+									modifier = Modifier.sizeIn(maxHeight = 16.dp)
+								)
+							} else {
+								Image(
+									painter = painterResource(id = translation.translationKitType!!.logoResourceId),
+									contentDescription = "Translated by ${translation.translationKitType}",
+									modifier = Modifier.sizeIn(maxHeight = 16.dp),
+									contentScale = ContentScale.Fit,
+								)
+							}
 
                             Spacer(modifier = Modifier.weight(1f)) // 로고 이미지와 IconButton 사이에 공간을 추가
 

@@ -1112,8 +1112,34 @@ class SettingsActivity : AVDActivity() {
                                 isRtl = isRtl,
                             )
 
+							val mlKitModelStatus by viewModel.mlKitModelStatusFlow.collectAsStateWithLifecycle(
+								lifecycle = lifecycleOwner.lifecycle,
+								initialValue = "检查中..."
+							)
+
+							MenuItem(
+								menuItemPosition = MenuItemPosition.Top,
+								onClick = {
+									coroutineScope.launch {
+										viewModel.downloadMlKitModel()
+									}
+								}
+							) {
+								Row(
+									modifier = Modifier.fillMaxWidth(),
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.SpaceBetween
+								) {
+									MenuText(text = "本地翻译模型")
+									MenuSubText(
+										text = mlKitModelStatus,
+										paddingValues = paddingValues
+									)
+								}
+							}
+							
                             MenuItem(
-                                menuItemPosition = if (menuBarVisibility) MenuItemPosition.Top else MenuItemPosition.Single,
+                                menuItemPosition = if (menuBarVisibility) MenuItemPosition.Middle else MenuItemPosition.Single,
                                 onClick = {
                                     coroutineScope.launch {
                                         settingStringFlow.value = getTransparencyValueText(menuBarTransparency)
@@ -1665,7 +1691,7 @@ class SettingsActivity : AVDActivity() {
                                 categoryName = getString(R.string.settings_menu_cat_about),
                                 isRtl = isRtl,
                             )
-
+							
                             with(sharedTransitionScope) {
                                 MenuItem(
                                     menuItemPosition = MenuItemPosition.Top,

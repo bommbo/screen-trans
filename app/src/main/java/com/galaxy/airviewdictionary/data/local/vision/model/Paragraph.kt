@@ -3,7 +3,9 @@ package com.galaxy.airviewdictionary.data.local.vision.model
 import android.graphics.Rect
 import com.galaxy.airviewdictionary.data.local.vision.WritingDirection
 import com.galaxy.airviewdictionary.extensions._unionWith
-
+import java.text.BreakIterator
+import java.util.Locale
+import timber.log.Timber
 
 /**
  * 어러 개의 [Line] 으로 이루어진 문단
@@ -17,38 +19,43 @@ data class Paragraph(
     private var linesHashCodeCache: Int? = null
 
     override val boundingBox: Rect
-        get() {
-            val currentWordsHashCode = lines.hashCode()
-            if (boundingBoxCache == null || linesHashCodeCache != currentWordsHashCode) {
-                boundingBoxCache = if (lines.isEmpty()) {
-                    Rect()
-                } else {
-                    lines.map { it.boundingBox }.reduce { acc, rect -> acc._unionWith(rect) }
-                }
-                linesHashCodeCache = currentWordsHashCode
+    get() {
+        val currentWordsHashCode = lines.hashCode()
+        if (boundingBoxCache == null || linesHashCodeCache != currentWordsHashCode) {
+            boundingBoxCache = if (lines.isEmpty()) {
+                Rect()
+            } else {
+                lines.map { it.boundingBox }.reduce { acc, rect -> acc._unionWith(rect) }
             }
-            return boundingBoxCache!!
+            linesHashCodeCache = currentWordsHashCode
         }
+        return boundingBoxCache!!
+    }
 
     override val representation: String
-        get() = lines.joinToString(separator = " ") { it.representation }
+    get() = lines.joinToString(separator = " ") { it.representation }
 
     override val fontHeight: Double
-        get() = lines.map { it.fontHeight }.average()
+    get() = lines.map { it.fontHeight }.average()
 
     /**
      * 복수의 Line 들이 하나의 행을 이루는 것이 있는지의 여부
      */
     var hasParallelLines = false
 
+    /**
+     * BreakIterator 분句용 Locale. VisionRepository 에서 주입한다.
+     */
+    var locale: Locale = Locale.getDefault()
+
     private var _sentences: List<Sentence>? = null
     val sentences: List<Sentence>
-        get() {
-            if (_sentences == null) {
-                _sentences = toSentences()
-            }
-            return _sentences!!
+    get() {
+        if (_sentences == null) {
+            _sentences = toSentences()
         }
+        return _sentences!!
+    }
 
     /**
      * lines의 모든 Line 높이의 평균을 반환
@@ -76,76 +83,98 @@ data class Paragraph(
     }
 
     /**
-     * 문장의 끝을 나타내는 기호를 포함하는 Word를 찾고, 해당 Word까지의 Line들을 포함하는 Sentence 생성
+     * BreakIterator 를 이용하여 문장을 분리한다.
+     * Mr./Dr./e.g. 등 약어의 마침표를 문장 끝으로 오인하지 않는다.
      */
-    private fun toSentences(): List<Sentence> {
-        val endPunctuation = setOf('.', '?', '!', '。', '።', '।', '།', '؟', ';')
-        val sentences = mutableListOf<Sentence>()
-        val remainingLines = lines.toMutableList()
-        val fontHeight = fontHeight
+	private fun toSentences(): List<Sentence> {
+		data class WordRef(val word: Word, val line: Line, val start: Int, val end: Int)
 
-        // 남아있는 lines를 순회
-        while (remainingLines.isNotEmpty()) {
-            val sentenceLines = mutableListOf<Line>()
-            var sentenceEndFound = false
-            var sentenceEndIndex = -1
-            var currentLineIndex = 0
+		val sb = StringBuilder()
+		val wordRefs = mutableListOf<WordRef>()
 
-            // 각 line을 순회하며 문장의 끝을 나타내는 부호를 찾음
-            for ((lineIndex, line) in remainingLines.withIndex()) {
-                val sentenceLineWords = mutableListOf<Word>()
+		for (line in lines) {
+			for (word in line.words) {
+				val start = sb.length
+				sb.append(word.representation)
+				wordRefs.add(WordRef(word, line, start, sb.length))
+				sb.append(" ")
+			}
+		}
 
-                // 각 word를 순회하며 문장의 끝을 나타내는 부호를 찾음
-                for ((wordIndex, word) in line.words.withIndex()) {
-                    sentenceLineWords.add(word)
-                    val isEndPunctuation = if (writingDirection == WritingDirection.RTL) {
-                        word.representation.firstOrNull() in endPunctuation
-                    } else {
-                        word.representation.lastOrNull() in endPunctuation
-                    }
-                    // 문장의 끝이 확인되면 break
-                    if (isEndPunctuation) {
-                        sentenceEndFound = true
-                        sentenceEndIndex = wordIndex
-                        break
-                    }
-                }
+		// Step 2: BreakIterator 分句
+		val iterator = BreakIterator.getSentenceInstance(locale)
+		iterator.setText(sb.toString())
 
-                // 문장의 끝이 확인된 line을 추가
-                if (sentenceLineWords.isNotEmpty()) {
-                    val sentenceLine = Line(sentenceLineWords, writingDirection)
-                    sentenceLines.add(sentenceLine)
-                }
+		// Step 3: 收集原始边界
+		val rawBoundaries = mutableListOf<Pair<Int, Int>>()
+		var start = iterator.first()
+		var end = iterator.next()
+		while (end != BreakIterator.DONE) {
+			rawBoundaries.add(start to end)
+			start = end
+			end = iterator.next()
+		}
 
-                currentLineIndex = lineIndex
-                if (sentenceEndFound) break
-            }
+		// Step 4: 合并不完整片段
+		// 判断条件：词数 <= 2，且最后一个词是单字母缩写（W. H.）或已知缩写（Mr. Ms. Dr. 等）
+		val knownAbbreviations = setOf(
+         "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "no", "vol",
+         "jan", "feb", "mar", "apr", "aug", "sep", "oct", "nov", "dec"
+		)
 
-            // Sentence를 생성하여 추가
-            if (sentenceLines.isNotEmpty()) {
-                sentences.add(Sentence(sentenceLines, writingDirection, fontHeight))
-            }
+		fun isIncompleteFragment(fragment: String): Boolean {
+			val words = fragment.trim().split(" ").filter { it.isNotEmpty() }
+			if (words.size > 2) return false
+			val lastWord = words.lastOrNull() ?: return false
+			val isSingleLetterAbbr = lastWord.matches(Regex("[A-Z]\\."))
+			val isKnownAbbr = lastWord.trimEnd('.').lowercase() in knownAbbreviations
+			return isSingleLetterAbbr || isKnownAbbr
+		}
 
-            // 문장의 끝이 확인된 후 남아있는 words를 처리
-            if (sentenceEndFound && currentLineIndex < remainingLines.size) {
-                val remainingWords = remainingLines[currentLineIndex].words.drop(sentenceEndIndex + 1).toMutableList()
+		val mergedBoundaries = mutableListOf<Pair<Int, Int>>()
+		var i = 0
+		while (i < rawBoundaries.size) {
+			val (s, e) = rawBoundaries[i]
+			val fragment = sb.substring(s, e)
 
-                // 남아있는 words가 있다면 새로운 line으로 추가
-                if (remainingWords.isNotEmpty()) {
-                    remainingLines[currentLineIndex] = Line(remainingWords, writingDirection)
-                } else {
-                    remainingLines.removeAt(currentLineIndex)
-                }
+			if (isIncompleteFragment(fragment) && i + 1 < rawBoundaries.size) {
+				// 连续合并：W. H. Auden 这类多级缩写
+				var mergedEnd = rawBoundaries[i + 1].second
+				var j = i + 1
+				while (j < rawBoundaries.size - 1 && isIncompleteFragment(sb.substring(rawBoundaries[j].first, rawBoundaries[j].second))) {
+					j++
+					mergedEnd = rawBoundaries[j].second
+				}
+				mergedBoundaries.add(s to mergedEnd)
+				i = j + 1
+			} else {
+				mergedBoundaries.add(s to e)
+				i++
+			}
+		}
 
-                // 문장의 끝까지의 line들을 제거
-                remainingLines.subList(0, currentLineIndex).clear()
-            } else {
-                break
-            }
-        }
+		// Step 5: 映射回 Word/Line 结构
+		val sentences = mutableListOf<Sentence>()
+		for ((rangeStart, rangeEnd) in mergedBoundaries) {
+			val refs = wordRefs.filter { it.start >= rangeStart && it.end <= rangeEnd }
+			if (refs.isNotEmpty()) {
+				val sentenceLines = refs
+					.groupBy { it.line }
+					.entries
+					.sortedBy { lines.indexOf(it.key) }
+					.map { (originalLine, lineRefs) ->
+						Line(lineRefs.map { it.word }.toMutableList(), writingDirection).also {
+							it.fontColor = originalLine.fontColor
+							it.backgroundColor = originalLine.backgroundColor
+						}
+					}
+					.toMutableList()
+				sentences.add(Sentence(sentenceLines, writingDirection, fontHeight))
+			}
+		}
 
-        return sentences
-    }
+		return sentences.ifEmpty { listOf(Sentence(lines, writingDirection, fontHeight)) }
+	}
 
     override fun toString(): String {
         return "Paragraph(boundingBox=$boundingBox, representation='$representation', lines=${lines.joinToString(separator = "\n", prefix = "[", postfix = "]") { it.toString() }})"

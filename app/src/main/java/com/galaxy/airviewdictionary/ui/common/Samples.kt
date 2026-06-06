@@ -198,6 +198,7 @@ class AboutTranslationKitView private constructor() : OverlayView() {
 
             Box {
                 when (selectedKitType.value) {
+					TranslationKitType.ML_KIT -> {}
                     TranslationKitType.AZURE -> MyWebView(url = TranslationKitType.AZURE.providersUrl)
                     TranslationKitType.DEEPL -> MyWebView(url = TranslationKitType.DEEPL.providersUrl)
 //                    TranslationKitType.YANDEX -> MyWebView(url = TranslationKitType.YANDEX.providersUrl)

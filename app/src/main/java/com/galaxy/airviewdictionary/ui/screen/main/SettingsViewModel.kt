@@ -3,6 +3,7 @@ package com.galaxy.airviewdictionary.ui.screen.main
 import android.app.Activity
 import androidx.compose.foundation.ScrollState
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.galaxy.airviewdictionary.data.local.preference.PreferenceRepository
 import com.galaxy.airviewdictionary.data.local.secure.SecureRepository
 import com.galaxy.airviewdictionary.data.local.tts.TTSRepository
@@ -12,10 +13,14 @@ import com.galaxy.airviewdictionary.data.remote.firebase.AnalyticsRepository
 import com.galaxy.airviewdictionary.data.remote.firebase.RemoteConfigRepository
 import com.galaxy.airviewdictionary.data.remote.translation.TranslationKitType
 import com.galaxy.airviewdictionary.data.remote.translation.TranslationRepository
+import com.galaxy.airviewdictionary.data.remote.translation.mlkit.MlKitKit
 import com.galaxy.airviewdictionary.ui.screen.overlay.menubar.MenuConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -27,12 +32,37 @@ class SettingsViewModel @Inject constructor(
     val translationRepository: TranslationRepository,
     val ttsRepository: TTSRepository,
     val analyticsRepository: AnalyticsRepository,
-    val billingRepository: BillingRepository
+    val billingRepository: BillingRepository,
+    val mlKitKit: MlKitKit,
 ) : ViewModel() {
 
     private val TAG = javaClass.simpleName
 
     val scrollState = ScrollState(initial = 0)
+
+    // ML Kit 모델 상태
+    private val _mlKitModelStatus = MutableStateFlow("检查中...")
+    val mlKitModelStatusFlow = _mlKitModelStatus.asStateFlow()
+
+    fun checkMlKitModelStatus() {
+        viewModelScope.launch {
+            val downloaded = mlKitKit.isModelDownloaded("en")
+            _mlKitModelStatus.value = if (downloaded) "已下载" else "未下载，点击下载"
+        }
+    }
+
+    fun downloadMlKitModel() {
+        viewModelScope.launch {
+            _mlKitModelStatus.value = "下载中..."
+            try {
+                mlKitKit.downloadModel("en")
+                mlKitKit.downloadModel("zh")
+                _mlKitModelStatus.value = "已下载"
+            } catch (e: Exception) {
+                _mlKitModelStatus.value = "下载失败，请重试"
+            }
+        }
+    }
 
     fun updateIsReviewDone() {
         preferenceRepository.update(PreferenceRepository.IS_REVIEW_DONE, true)
@@ -109,6 +139,7 @@ class SettingsViewModel @Inject constructor(
         translationRepository.acquire()
         ttsRepository.acquire()
         billingRepository.acquire()
+        checkMlKitModelStatus()
     }
 
     override fun onCleared() {

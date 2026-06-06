@@ -100,6 +100,8 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Singleton
 
+import androidx.compose.material.icons.filled.PhoneAndroid
+
 /**
  * 메뉴 뷰
  */
@@ -1184,53 +1186,44 @@ fun TranslationKitIconButton(
         currentKitType.value = translationKitType
     }
 
-    // 애니메이션 상태 관리
     val transition = updateTransition(targetState = currentKitType.value, label = "TranslationKitITransition")
-
-    // 애니메이션 지속 시간
     val animationDuration = 400
 
-    // 현재 누적된 회전 각도를 기억
     var rotationBase by remember { mutableFloatStateOf(0f) }
     val rotationEven = rotationBase % 2 == 0f
 
-    // 회전 각도 애니메이션
     val rotationZ = animateFloatAsState(
         label = "TranslationKitIconButtonRotationZ",
         targetValue = rotationBase * 180,
         animationSpec = tween(durationMillis = animationDuration),
     )
 
-    // 페이드 효과
     val alphaGoogle by transition.animateFloat(
         transitionSpec = { tween(durationMillis = animationDuration) },
         label = "AlphaGoogle"
-    ) { targetState ->
-        if (targetState == TranslationKitType.GOOGLE) 1f else 0f
-    }
+    ) { targetState -> if (targetState == TranslationKitType.GOOGLE) 1f else 0f }
 
     val alphaAzure by transition.animateFloat(
         transitionSpec = { tween(durationMillis = animationDuration) },
         label = "alphaAzure"
-    ) { targetState ->
-        if (targetState == TranslationKitType.AZURE) 1f else 0f
-    }
+    ) { targetState -> if (targetState == TranslationKitType.AZURE) 1f else 0f }
 
     val alphaDeepl by transition.animateFloat(
         transitionSpec = { tween(durationMillis = animationDuration) },
         label = "alphaDeepl"
-    ) { targetState ->
-        if (targetState == TranslationKitType.DEEPL) 1f else 0f
-    }
+    ) { targetState -> if (targetState == TranslationKitType.DEEPL) 1f else 0f }
 
     val alphaPapago by transition.animateFloat(
         transitionSpec = { tween(durationMillis = animationDuration) },
         label = "alphaPapago"
-    ) { targetState ->
-        if (targetState == TranslationKitType.PAPAGO) 1f else 0f
-    }
+    ) { targetState -> if (targetState == TranslationKitType.PAPAGO) 1f else 0f }
 
-    // 애니메이션 종료 감지
+    // ML Kit alpha 추가
+    val alphaMlKit by transition.animateFloat(
+        transitionSpec = { tween(durationMillis = animationDuration) },
+        label = "alphaMlKit"
+    ) { targetState -> if (targetState == TranslationKitType.ML_KIT) 1f else 0f }
+
     val animationFinished = remember(rotationBase) {
         derivedStateOf {
             rotationBase > 0 && rotationZ.value >= rotationBase * 180
@@ -1249,12 +1242,11 @@ fun TranslationKitIconButton(
         nextKitType = null
         if (sourceLanguage == null || targetLanguage == null) {
             nextKitType = when (translationKitType) {
+                TranslationKitType.ML_KIT -> TranslationKitType.GOOGLE
                 TranslationKitType.GOOGLE -> TranslationKitType.AZURE
                 TranslationKitType.AZURE -> TranslationKitType.DEEPL
-//                TranslationKitType.DEEPL -> TranslationKitType.YANDEX
-//                TranslationKitType.YANDEX -> TranslationKitType.PAPAGO
                 TranslationKitType.DEEPL -> TranslationKitType.PAPAGO
-                TranslationKitType.PAPAGO -> TranslationKitType.GOOGLE
+                TranslationKitType.PAPAGO -> TranslationKitType.ML_KIT
             }
         } else {
             val commonKitTypes = sourceLanguage.supportKitTypes.toSet().intersect(targetLanguage.supportKitTypes.toSet())
@@ -1263,7 +1255,7 @@ fun TranslationKitIconButton(
             nextKitType = if (currentKitTypeIndex != -1) {
                 sortedCommonKitTypes[(currentKitTypeIndex + 1) % sortedCommonKitTypes.size]
             } else {
-                null
+                TranslationKitType.ML_KIT
             }
         }
     }
@@ -1281,84 +1273,60 @@ fun TranslationKitIconButton(
         onClick = {
             nextKitType?.let {
                 currentKitType.value = it
-                rotationBase++ // 회전 각도를 누적
+                rotationBase++
             }
             onClick?.let { it() }
         },
         enabled = enabled && (nextKitType != null && nextKitType != translationKitType)
     ) {
+        // ML Kit 아이콘 (내장 아이콘 사용)
+        Icon(
+            imageVector = Icons.Default.
+            PhoneAndroid,
+            contentDescription = "KitType: ML_KIT",
+            modifier = Modifier
+                .size(27.dp)
+                .graphicsLayer(
+                    rotationZ = rotationZ.value,
+                    alpha = alphaMlKit
+                ),
+            tint = if (isDarkMode) Color(0xFFfcfcfc) else Color(0xFF454545)
+        )
+
         // GOOGLE 아이콘
         Image(
-            painter = painterResource(
-                id = getImageResourceId((currentKitType.value == TranslationKitType.GOOGLE) == rotationEven)
-            ),
-            contentDescription = "KitType: ${currentKitType.value}",
+            painter = painterResource(id = getImageResourceId((currentKitType.value == TranslationKitType.GOOGLE) == rotationEven)),
+            contentDescription = "KitType: GOOGLE",
             modifier = Modifier
                 .size(27.dp)
-                .graphicsLayer(
-                    rotationZ = rotationZ.value,
-                    alpha = alphaGoogle
-                ),
+                .graphicsLayer(rotationZ = rotationZ.value, alpha = alphaGoogle),
         )
+
         // AZURE 아이콘
         Image(
-            painter = painterResource(
-                id = getImageResourceId((currentKitType.value == TranslationKitType.AZURE) == rotationEven)
-            ),
-            contentDescription = "KitType: ${currentKitType.value}",
+            painter = painterResource(id = getImageResourceId((currentKitType.value == TranslationKitType.AZURE) == rotationEven)),
+            contentDescription = "KitType: AZURE",
             modifier = Modifier
                 .size(27.dp)
-                .graphicsLayer(
-                    rotationZ = rotationZ.value,
-                    alpha = alphaAzure
-                ),
+                .graphicsLayer(rotationZ = rotationZ.value, alpha = alphaAzure),
         )
+
         // DEEPL 아이콘
         Image(
-            painter = painterResource(
-                id = getImageResourceId((currentKitType.value == TranslationKitType.DEEPL) == rotationEven)
-            ),
-            contentDescription = "KitType: ${currentKitType.value}",
+            painter = painterResource(id = getImageResourceId((currentKitType.value == TranslationKitType.DEEPL) == rotationEven)),
+            contentDescription = "KitType: DEEPL",
             modifier = Modifier
                 .size(27.dp)
-                .graphicsLayer(
-                    rotationZ = rotationZ.value,
-                    alpha = alphaDeepl
-                ),
+                .graphicsLayer(rotationZ = rotationZ.value, alpha = alphaDeepl),
         )
+
         // PAPAGO 아이콘
         Image(
-            painter = painterResource(
-                id = getImageResourceId((currentKitType.value == TranslationKitType.PAPAGO) == rotationEven)
-            ),
-            contentDescription = "KitType: ${currentKitType.value}",
+            painter = painterResource(id = getImageResourceId((currentKitType.value == TranslationKitType.PAPAGO) == rotationEven)),
+            contentDescription = "KitType: PAPAGO",
             modifier = Modifier
                 .size(27.dp)
-                .graphicsLayer(
-                    rotationZ = rotationZ.value,
-                    alpha = alphaPapago
-                ),
+                .graphicsLayer(rotationZ = rotationZ.value, alpha = alphaPapago),
         )
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

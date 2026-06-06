@@ -93,6 +93,7 @@ import timber.log.Timber
 import java.util.Locale
 import kotlin.math.sqrt
 
+import com.galaxy.airviewdictionary.data.local.screen.ScreenInfoHolder
 
 @Suppress("UNCHECKED_CAST")
 class TargetHandleViewModelFactory(
@@ -844,13 +845,13 @@ class TargetHandleViewModel(
 //                )
             }
             return positionedParagraph?.sentences?.find { sentence ->
-                sentence.boundingPolygon.contains(pointerPosition)
+				sentence.containsPoint(pointerPosition)
             }
         }
 
         if (textDetectMode == TextDetectMode.SENSE_GROUP) {
             val positionedSentence: Sentence? = positionedParagraph?.sentences?.find { sentence ->
-                sentence.boundingPolygon.contains(pointerPosition)
+				sentence.containsPoint(pointerPosition)
             }
             return resolveSenseGroupVisionText(
                 sentence = positionedSentence,

@@ -30,7 +30,7 @@ import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.properties.Delegates
-
+import java.util.Locale
 
 @Singleton
 class VisionRepository @Inject constructor() {
@@ -182,10 +182,10 @@ class VisionRepository @Inject constructor() {
         } else if (sourceLanguageCode.startsWith("ja")) {
             listOf(japaneseRecognitionClient)
         } else if (
-            sourceLanguageCode == "mr" || // मराठी 마라티어 (Marathi)
-            sourceLanguageCode == "sa" || // संस्कृत 산스크리트어 (Sanskrit)
-            sourceLanguageCode == "hi" || // हिंदी 힌디어 (Hindi)
-            sourceLanguageCode == "ne"    // नेपाली 네팔어 (Nepali)
+               sourceLanguageCode == "mr" || // मराठी 마라티어 (Marathi)
+											 sourceLanguageCode == "sa" || // संस्कृत 산스크리트어 (Sanskrit)
+																		   sourceLanguageCode == "hi" || // हिंदी 힌디어 (Hindi)
+																										 sourceLanguageCode == "ne"    // नेपाली 네팔어 (Nepali)
         ) {
             listOf(devanagariRecognitionClient)
         } else {
@@ -207,9 +207,16 @@ class VisionRepository @Inject constructor() {
     /**
      * WritingDirection.LTR, WritingDirection.RTL
      */
-    private fun textToParagraphs(bitmap: Bitmap, text: Text, sourceLanguageCode: String, writingDirection: WritingDirection): List<Paragraph> {
+	private fun textToParagraphs(bitmap: Bitmap, text: Text, sourceLanguageCode: String, writingDirection: WritingDirection): List<Paragraph> {
         Timber.tag(TAG).i("#### textToParagraphs() ####  ${"\n" + text.text}")
         setReferenceConstantValue(false, sourceLanguageCode)
+
+        text.textBlocks.forEachIndexed { blockIndex, block ->
+            Timber.tag("BLOCK_DEBUG").d("block $blockIndex: ${block.boundingBox} '${block.text}'")
+            block.lines.forEach { line ->
+                Timber.tag("BLOCK_DEBUG").d("  line: ${line.boundingBox} '${line.text}'")
+            }
+        }
 
         val elements: List<Text.Element> = convertTextLinesToTextElements(text.textBlocks.flatMap { textBlock -> textBlock.lines }, writingDirection)
 
@@ -221,16 +228,16 @@ class VisionRepository @Inject constructor() {
 
         val lines: List<Line> = groupWordsIntoLines(bitmap, words, writingDirection)
 
+        lines.forEach { line ->
+            Timber.tag("LINE_DEBUG").d("line: '${line.representation}' words: ${line.words.map { it.representation }}")
+        }
+
         lines.forEach { Timber.tag(TAG).i("groupWordsIntoLines result : ${it.boundingBox}, ${it.representation}, ${it.words}") }
 
         var paragraphs: List<Paragraph> = groupLinesIntoParagraphs(lines, writingDirection)
 
         paragraphs.forEach { Timber.tag(TAG).i("groupLinesIntoParagraphs result : ${it.hasParallelLines} ${it.boundingBox} ${it.representation}") }
 
-        /**
-         * [groupLinesIntoParagraphs] 로 클러스터링 하는 경우 세로로 단락 구분이 되어 있는것을 감지하는 것이 어려우므로
-         * 세로단락 구분을 [detectAndSplitParagraphs], [correctDetectAndSplitParagraphs] 으로 확인한다.
-         */
         paragraphs = paragraphs.flatMap { paragraph ->
             val splitParagraphs = detectAndSplitParagraphs(paragraph, writingDirection)
             splitParagraphs.forEach {
@@ -247,13 +254,17 @@ class VisionRepository @Inject constructor() {
             Timber.tag(TAG).i("paragraphs ${it.boundingBox} ${it.representation} ")
         }
 
+        // ★ locale 주입: sentences 懒加载 전에 설정
+        val locale = runCatching { Locale.forLanguageTag(sourceLanguageCode) }.getOrDefault(Locale.getDefault())
+        paragraphs.forEach { it.locale = locale }
+
         return paragraphs
     }
 
     /**
      * WritingDirection.TTB_LTR, WritingDirection.TTB_RTL
      */
-    private fun textToVerticalParagraphs(bitmap: Bitmap, text: Text, sourceLanguageCode: String, writingDirection: WritingDirection): List<Paragraph> {
+	private fun textToVerticalParagraphs(bitmap: Bitmap, text: Text, sourceLanguageCode: String, writingDirection: WritingDirection): List<Paragraph> {
         Timber.tag(TAG).i("#### textToVerticalParagraphs() ####  ${"\n" + text.text}")
 
         val textLines: List<Text.Line> =
@@ -290,10 +301,6 @@ class VisionRepository @Inject constructor() {
         var verticalParagraphs: MutableList<Paragraph> = groupLinesIntoParagraphs(verticalLines, writingDirection).toMutableList()
         verticalParagraphs.forEach { Timber.tag(TAG).i("groupLinesIntoParagraphs result : ${it.boundingBox} ${it.representation}") }
 
-        /**
-         * [groupLinesIntoParagraphs] 로 클러스터링 하는 경우 세로로 단락 구분이 되어 있는것을 감지하는 것이 어려우므로
-         * 세로단락 구분을 [detectAndSplitParagraphs] 으로 확인한다. (검증되지 않음)
-         */
         verticalParagraphs = verticalParagraphs.flatMap { paragraph ->
             val splitParagraphs = detectAndSplitParagraphs(paragraph, writingDirection)
             splitParagraphs.forEach {
@@ -326,6 +333,10 @@ class VisionRepository @Inject constructor() {
 
         verticalParagraphs.addAll(horizontalParagraphs)
 
+        // ★ locale 주입: sentences 懒加载 전에 설정
+        val locale = runCatching { Locale.forLanguageTag(sourceLanguageCode) }.getOrDefault(Locale.getDefault())
+        verticalParagraphs.forEach { it.locale = locale }
+
         return verticalParagraphs
     }
 
@@ -333,59 +344,69 @@ class VisionRepository @Inject constructor() {
      * [com.google.mlkit.vision.text.Text.Line] 리스트 를
      * [com.google.mlkit.vision.text.Text.Element] 리스트로 변환한다.
      */
-    private fun convertTextLinesToTextElements(textLines: List<Text.Line>, writingDirection: WritingDirection): List<Text.Element> {
-        return when (writingDirection) {
-            WritingDirection.LTR -> {
-                textLines
-                    .filter { it.boundingBox.isValid() }
-                    .sortedWith(
-                        Comparator { line1, line2 ->
-                            val topComparison = line1.boundingBox!!.top.compareTo(line2.boundingBox!!.top)
-                            if (topComparison != 0) topComparison else line1.boundingBox!!.left.compareTo(line2.boundingBox!!.left)
-                        }
-                    )
-                    .flatMap { line -> line.elements }
-            }
-
-            WritingDirection.RTL -> {
-                textLines
-                    .filter { it.boundingBox.isValid() }
-                    .sortedWith(
-                        Comparator { line1, line2 ->
-                            val topComparison = line1.boundingBox!!.top.compareTo(line2.boundingBox!!.top)
-                            if (topComparison != 0) topComparison else line2.boundingBox!!.right.compareTo(line1.boundingBox!!.right)
-                        }
-                    )
-                    .flatMap { line -> line.elements }
-            }
-
-            WritingDirection.TTB_LTR -> {
-                textLines
-                    .filter { it.boundingBox.isValid() }
-                    .filter { it.boundingBox!!.width() < it.boundingBox!!.height() }
-                    .sortedWith(
-                        Comparator { line1, line2 ->
-                            val leftComparison = line1.boundingBox!!.left.compareTo(line2.boundingBox!!.left)
-                            if (leftComparison != 0) leftComparison else line1.boundingBox!!.top.compareTo(line2.boundingBox!!.top)
-                        }
-                    )
-                    .flatMap { line -> line.elements }
-            }
-
-            WritingDirection.TTB_RTL -> {
-                textLines
-                    .filter { it.boundingBox.isValid() }
-                    .filter { it.boundingBox!!.width() < it.boundingBox!!.height() }
-                    .sortedWith(
-                        Comparator { line1, line2 ->
-                            val rightComparison = line2.boundingBox!!.right.compareTo(line1.boundingBox!!.right)
-                            if (rightComparison != 0) rightComparison else line1.boundingBox!!.top.compareTo(line2.boundingBox!!.top)
-                        }
-                    )
-                    .flatMap { line -> line.elements }
-            }
-        }
-    }
+	private fun convertTextLinesToTextElements(
+		textLines: List<Text.Line>, 
+		writingDirection: WritingDirection
+	): List<Text.Element> {
+		return when (writingDirection) {
+			WritingDirection.LTR -> {
+				textLines
+					.filter { it.boundingBox.isValid() }
+					.sortedWith(
+						Comparator { line1, line2 ->
+							val top1 = line1.boundingBox!!.top
+							val top2 = line2.boundingBox!!.top
+							val height1 = line1.boundingBox!!.height()
+							val height2 = line2.boundingBox!!.height()
+							val avgHeight = (height1 + height2) / 2
+							// top 차이가 평균 행높이의 50% 이내면 같은 행으로 보고 left로 정렬
+							if (abs(top1 - top2) < avgHeight * 0.5) {
+								line1.boundingBox!!.left.compareTo(line2.boundingBox!!.left)
+							} else {
+								top1.compareTo(top2)
+							}
+						}
+					)
+					.flatMap { line -> line.elements }
+			}
+			// RTL, TTB_LTR, TTB_RTL 은 그대로 유지
+			WritingDirection.RTL -> { /* 기존 코드 */ 
+				textLines
+					.filter { it.boundingBox.isValid() }
+					.sortedWith(
+						Comparator { line1, line2 ->
+							val topComparison = line1.boundingBox!!.top.compareTo(line2.boundingBox!!.top)
+							if (topComparison != 0) topComparison else line2.boundingBox!!.right.compareTo(line1.boundingBox!!.right)
+						}
+					)
+					.flatMap { line -> line.elements }
+			}
+			WritingDirection.TTB_LTR -> {
+				textLines
+					.filter { it.boundingBox.isValid() }
+					.filter { it.boundingBox!!.width() < it.boundingBox!!.height() }
+					.sortedWith(
+						Comparator { line1, line2 ->
+							val leftComparison = line1.boundingBox!!.left.compareTo(line2.boundingBox!!.left)
+							if (leftComparison != 0) leftComparison else line1.boundingBox!!.top.compareTo(line2.boundingBox!!.top)
+						}
+					)
+					.flatMap { line -> line.elements }
+			}
+			WritingDirection.TTB_RTL -> {
+				textLines
+					.filter { it.boundingBox.isValid() }
+					.filter { it.boundingBox!!.width() < it.boundingBox!!.height() }
+					.sortedWith(
+						Comparator { line1, line2 ->
+							val rightComparison = line2.boundingBox!!.right.compareTo(line1.boundingBox!!.right)
+							if (rightComparison != 0) rightComparison else line1.boundingBox!!.top.compareTo(line2.boundingBox!!.top)
+						}
+					)
+					.flatMap { line -> line.elements }
+			}
+		}
+	}
 
     /**
      * [com.google.mlkit.vision.text.Text.Element] 리스트를
@@ -426,318 +447,245 @@ class VisionRepository @Inject constructor() {
      * [Word] 리스트를
      * [Line] 리스트로 변환한다.
      */
-    private fun groupWordsIntoLines(bitmap: Bitmap, words: List<Word>, writingDirection: WritingDirection): List<Line> {
-        val lines = mutableListOf<Line>()
+	private fun groupWordsIntoLines(bitmap: Bitmap, words: List<Word>, writingDirection: WritingDirection): List<Line> {
+		val lines = mutableListOf<Line>()
+		words
+			.sortedWith(VisionSingleLineText.getComparator(writingDirection))
+			.forEach { word ->
+				var addedToLine = false
+				for (line in lines) {
+					val closestWord = line.words.minByOrNull { it.getWriteDirectionDistance(word) }!!
+					val averageFontHeight: Double = word.getAverageFontHeight(closestWord)
+					val axisDistance = word.getAxisDistance(closestWord)
 
-        words
-            .sortedWith(VisionSingleLineText.getComparator(writingDirection))
-            .forEach { word ->
-                var addedToLine = false
+					if (axisDistance > averageFontHeight) continue
 
-                for (line in lines) {
-                    // 판단하려고 하는 새로운 Word 와 가장 근접한 line 의 Word
-                    val closestWord = line.words.minByOrNull { it.getWriteDirectionDistance(word) }!!
+					val writeDirectionDistance: Double = word.getWriteDirectionDistance(closestWord).toDouble()
+					val writeDirectionDistanceFontHeightRatio: Double = writeDirectionDistance / averageFontHeight
+					val axisSimilarityRatio = word.getAxisSimilarityRatio(closestWord)
+					val fontHeightSimilarityRatio = word.getFontHeightSimilarityRatio(closestWord)
+					val axisFontHeightSimilarityRatio = axisSimilarityRatio * fontHeightSimilarityRatio
 
-                    // word-closestWord 폰트 높이 평균
-                    val averageFontHeight: Double = word.getAverageFontHeight(closestWord)
+					// ★ 日志：看每个词被哪个条件拦截
+					Timber.tag("WORD_LINE").d(
+																																																																																													  "'${word.representation}' vs '${closestWord.representation}' | " +
+																																																																																																																	"axisDistance=${axisDistance.toInt()} avgFH=${averageFontHeight.toInt()} | " +
+						  "wdRatio=%.2f limit=%.2f | axisFHRatio=%.2f".format(
+							  writeDirectionDistanceFontHeightRatio,
+							  WORD_WRITE_DIRECTION_DISTANCE_FONT_HEIGHT_RATIO_LIMIT,
+							  axisFontHeightSimilarityRatio
+						  )
+					)
 
-                    // closestWord-word 중심축 거리
-                    val axisDistance = word.getAxisDistance(closestWord)
-
-                    //  중심축 거리가 closestWord-word 폰트 높이 평균 보다 크면 같은 라인이 아님
-                    if (axisDistance > averageFontHeight) break
-
-                    // 읽기방향 word-closestWord 거리
-                    val writeDirectionDistance: Double = word.getWriteDirectionDistance(closestWord).toDouble()
-
-                    // (요소 간 거리 : 요소 평균 높이) 비율
-                    val writeDirectionDistanceFontHeightRatio: Double = writeDirectionDistance / averageFontHeight
-
-                    /** 판단하려고 하는 새로운 Word 와 기존 Line 에서 새로운 Word 에 가장 근접한 Word 는 읽기방향 일정 거리 이상 떨어져 있지 않아야 한다. */
-                    // [condition 0]
-                    if (writeDirectionDistanceFontHeightRatio <= WORD_WRITE_DIRECTION_DISTANCE_FONT_HEIGHT_RATIO_LIMIT) { // 0.63
-                        // 행방향 중심축 유사율
-                        val axisSimilarityRatio = word.getAxisSimilarityRatio(closestWord)
-
-                        // word-closestWord 폰트 높이 유사율
-                        val fontHeightSimilarityRatio = word.getFontHeightSimilarityRatio(closestWord)
-
-                        // 행방향 중심축 유사율 * word-closestWord 폰트 높이 유사율
-                        val axisFontHeightSimilarityRatio = axisSimilarityRatio * fontHeightSimilarityRatio
-
-                        /** 판단하려고 하는 새로운 Word 와 기존 Line 에서 새로운 Word 에 가장 근접한 Word 는 행방향으로 동일 선상에 위치하고, 폰트 높이가 유사해야 한다. */
-                        // [condition 0-0]
-                        if (axisFontHeightSimilarityRatio >= WORD_AXIS_FONT_HEIGHT_SIMILARITY_MINIMUM_RATIO) { // 0.85
-                            Timber.tag(TAG).d(
-                                "groupWordsIntoLines add 0-0 : "
-                                        + "${writeDirectionDistance._cutDecimal()}, "
-                                        + "${averageFontHeight._cutDecimal()}, "
-                                        + "${writeDirectionDistanceFontHeightRatio._cutDecimal()}, "
-                                        + "${axisSimilarityRatio._cutDecimal()}, "
-                                        + "${fontHeightSimilarityRatio._cutDecimal()}, "
-                                        + "${axisFontHeightSimilarityRatio._cutDecimal()}, "
-                                        + "${line.representation}(${line.boundingBox}) + ${word.representation}(${word.boundingBox})"
-                            )
-                            line.addWord(word)
-                            addedToLine = true
-                            break
-                        }
-                        // [condition 0-1]
-                        else {
-                            Timber.tag(TAG).v(
-                                "groupWordsIntoLines drop 0-1 : "
-                                        + "${writeDirectionDistance._cutDecimal()}, "
-                                        + "${averageFontHeight._cutDecimal()}, "
-                                        + "${writeDirectionDistanceFontHeightRatio._cutDecimal()}, "
-                                        + "${axisSimilarityRatio._cutDecimal()}, "
-                                        + "${fontHeightSimilarityRatio._cutDecimal()}, "
-                                        + "${axisFontHeightSimilarityRatio._cutDecimal()}, "
-                                        + "${line.representation}(${line.boundingBox}) + ${word.representation}(${word.boundingBox})"
-                            )
-                        }
-                    }
-                    // [condition 1]
-                    else {
-                        Timber.tag(TAG).v(
-                            "groupWordsIntoLines drop 1 : "
-                                    + "${writeDirectionDistance._cutDecimal()}, "
-                                    + "${averageFontHeight._cutDecimal()}, "
-                                    + "${writeDirectionDistanceFontHeightRatio._cutDecimal()}, "
-                                    + "${line.representation}(${line.boundingBox}) + ${word.representation}(${word.boundingBox})"
-                        )
-                    }
-                }
-
-                if (!addedToLine) {
-                    lines.add(0, Line(mutableListOf(word), writingDirection))
-                }
-            }
-
-        lines.forEach {
-            it.setFontAndBackgroundColors(bitmap)
-        }
-
-        return lines
-    }
+					if (writeDirectionDistanceFontHeightRatio <= WORD_WRITE_DIRECTION_DISTANCE_FONT_HEIGHT_RATIO_LIMIT) {
+						if (axisFontHeightSimilarityRatio >= 0.75) {
+							Timber.tag("WORD_LINE").d("  → MERGED into line '${line.representation}'")
+							line.addWord(word)
+							addedToLine = true
+							break
+						} else {
+							Timber.tag("WORD_LINE").d("  → REJECTED by axisFHRatio < 0.75")
+						}
+					} else {
+						Timber.tag("WORD_LINE").d("  → REJECTED by wdRatio > limit")
+					}
+				}
+				if (!addedToLine) {
+					Timber.tag("WORD_LINE").d("  → NEW LINE created for '${word.representation}'")
+					lines.add(0, Line(mutableListOf(word), writingDirection))
+				}
+			}
+		lines.forEach {
+			it.setFontAndBackgroundColors(bitmap)
+		}
+		return lines
+	}
 
     /**
      * 분석된 Line 들을 Paragraph 로 클러스터링 한다.
      * 위에서 아래로, 왼쪽에서 오른쪽으로(LTR. RTL 은 반대) List<Line> 을 탐색하면서
      * 선행 Line 과 후행 Line 을 폰트높이, 라인간 거리, 배경색상, 폰트색상 등의 요소를 근거로 비교하고 클러스터링 한다.
      */
-    private fun groupLinesIntoParagraphs(lines: List<Line>, writingDirection: WritingDirection): List<Paragraph> {
-        val paragraphs = mutableListOf<Paragraph>()
+	private fun groupLinesIntoParagraphs(lines: List<Line>, writingDirection: WritingDirection): List<Paragraph> {
+		val paragraphs = mutableListOf<Paragraph>()
 
-        lines
-            .sortedWith(VisionSingleLineText.getComparator(writingDirection))
-            .forEach { line ->
-                /** 판단하려고 하는 새로운 Line이 이미 분석되어 paragraphs 에 존재한다면 continue forEach loop */
-                if (line in paragraphs.flatMap { it.lines }) return@forEach
+		lines
+			.sortedWith(VisionSingleLineText.getComparator(writingDirection))
+			.forEach { line ->
+				if (line in paragraphs.flatMap { it.lines }) return@forEach
 
-                var addedToParagraph = false
+				var addedToParagraph = false
 
-                for (paragraph in paragraphs) {
-                    // 텍스트 읽기 방향에서 일부 겹치는지의 여부
-                    val isWriteDirectionOverlaps = line.isWriteDirectionOverlaps(paragraph)
+				for (paragraph in paragraphs) {
+					val isWriteDirectionOverlaps = line.isWriteDirectionOverlaps(paragraph)
+					val isLineReturnDirectionOverlaps = line.isLineReturnDirectionOverlaps(paragraph)
 
-                    // 줄바꿈 방향에서 일부 겹치는지의 여부
-                    val isLineReturnDirectionOverlaps = line.isLineReturnDirectionOverlaps(paragraph)
+					if (isWriteDirectionOverlaps && isLineReturnDirectionOverlaps) {
+						Timber.tag(TAG).d(
+                         "groupLinesIntoParagraphs add 0 : "
+                         + "${paragraph.boundingBox}, "
+                         + "${paragraph.representation}(${paragraph.height}), "
+                         + "${line.boundingBox}, "
+                         + "${line.representation}(${line.height})"
+						)
+						paragraph.lines.add(line)
+						addedToParagraph = true
+						break
+					}
 
-                    /** 판단하려고 하는 새로운 라인과 기존 Paragraph 가 텍스트 읽기 방향과 줄바꿈 방향에서 일부 겹치면 동일 Paragraph 그룹으로 판단한다. */
-                    if (isWriteDirectionOverlaps && isLineReturnDirectionOverlaps) {
-                        Timber.tag(TAG).d(
-                            "groupLinesIntoParagraphs add 0 : "
-                                    + "${paragraph.boundingBox}, "
-                                    + "${paragraph.representation}(${paragraph.height}), "
-                                    + "${line.boundingBox}, "
-                                    + "${line.representation}(${line.height})"
-                        )
+					val closestLine = paragraph.lines.lastOrNull() ?: continue
 
-                        paragraph.lines.add(line)
-                        addedToParagraph = true
-                        break
-                    }
+					val lineSpacing = closestLine.getLineReturnDirectionDistance(line)
 
-                    // 판단하려고 하는 새로운 라인과 가장 근접한 paragraph 의 line (paragraph.lines 의 마지막 element)
-                    val closestLine = paragraph.lines.lastOrNull() ?: continue // 없으면 continue
+					if (lineSpacing > closestLine.fontHeight * 1.6) continue
 
-                    // line 과 closestLine 의 행간
-                    val lineSpacing = closestLine.getLineReturnDirectionDistance(line)
+					val averageFontHeight: Double = line.getAverageFontHeight(closestLine)
+					val fontHeightSimilarityRatio = line.getFontHeightSimilarityRatio(closestLine)
 
-                    // line 과 closestLine 의 행간이 closestLine 폰트높이보다 1.6배 이상 크면 같은 paragraph 가 아닌 것으로 판단함
-                    if (lineSpacing > closestLine.fontHeight * 1.6) continue
+					if (fontHeightSimilarityRatio >= LINE_FONT_HEIGHT_SIMILARITY_MINIMUM_RATIO) {
+						if (isWriteDirectionOverlaps) {
+							val writeDirectionOverlapRatio: Double = line.getWriteDirectionOverlapRatio(paragraph)
 
-                    // line-closestLine 폰트높이 평균
-                    val averageFontHeight: Double = line.getAverageFontHeight(closestLine)
+							// ★ 续行判断：左边界（LTR）或右边界（RTL）与段落对齐，说明是换行续行而非平行列
+							val isContinuationLine = when (writingDirection) {
+								WritingDirection.RTL ->
+                                abs(line.boundingBox.right - paragraph.boundingBox.right) <= averageFontHeight
+								else ->
+                                abs(line.boundingBox.left - paragraph.boundingBox.left) <= averageFontHeight
+							}
+							val effectiveOverlapLimit = if (isContinuationLine) 0.3 else LINE_WRITE_DIRECTION_OVERLAP_MINIMUM_RATIO
 
-                    /** 판단하려고 하는 새로운 라인과 기존 Paragraph 내 라인들의 평균 폰트높이가 FONT_HEIGHT_SIMILARITY_MINIMUM_RATIO 이상의 유사성을 가지고 있어야 한다. */
-                    // line-closestLine 폰트높이 유사성
-                    val fontHeightSimilarityRatio = line.getFontHeightSimilarityRatio(closestLine)
+							Timber.tag(TAG).d(
+                             "groupLinesIntoParagraphs overlap check: "
+                             + "line='${line.representation}' "
+                             + "overlapRatio=${writeDirectionOverlapRatio} "
+                             + "isContinuation=$isContinuationLine "
+                             + "effectiveLimit=$effectiveOverlapLimit"
+							)
 
-                    // [condition 0] 폰트높이 유사성 조건에 부합하는 경우
-                    if (fontHeightSimilarityRatio >= LINE_FONT_HEIGHT_SIMILARITY_MINIMUM_RATIO) {
-                        // [condition 0-0] 텍스트 읽기 방향으로 일부 겹치는 경우
-                        if (isWriteDirectionOverlaps) {
-                            /** 판단하려고 하는 새로운 라인과 Paragraph 는 텍스트 읽기 방향으로 LINE_WRITE_DIRECTION_OVERLAP_MINIMUM_RATIO 비율 이상 겹쳐야 한다. */
-                            // 텍스트 읽기 방향으로 width 가 작은 것이 큰 것에 겹치는 비율
-                            val writeDirectionOverlapRatio: Double = line.getWriteDirectionOverlapRatio(paragraph)
+							if (writeDirectionOverlapRatio >= effectiveOverlapLimit) {
+								val colorSimilarity = closestLine.getColorSimilarity(line)
 
-                            // [condition 0-0-0] 텍스트 읽기 방향 겹침조건 부합하는 경우
-                            if (writeDirectionOverlapRatio >= LINE_WRITE_DIRECTION_OVERLAP_MINIMUM_RATIO) {
-                                /** closestLine 폰트높이의 유사성, 라인색상의 유사성과 라인 행간 affinity 를 이용하여 동일 Paragraph 를 판단한다. */
-                                // 라인 font-background 색상 유사성
-                                val colorSimilarity = closestLine.getColorSimilarity(line)
+								Timber.tag(TAG).d(
+																				 "${String.format("#%08X", closestLine.fontColor)} "
+																				 + "${String.format("#%08X", closestLine.backgroundColor)} "
+																				 + "${String.format("#%08X", line.fontColor)} "
+																				 + "${String.format("#%08X", line.backgroundColor)} "
+								)
 
-                                Timber.tag(TAG).d(
-                                    "${String.format("#%08X", closestLine.fontColor)} "
-                                            + "${String.format("#%08X", closestLine.backgroundColor)} "
-                                            + "${String.format("#%08X", line.fontColor)} "
-                                            + "${String.format("#%08X", line.backgroundColor)} "
-                                )
+								val lineSpacingAffinity = min(1.0, 1.0 / (lineSpacing.toDouble() / averageFontHeight))
+								val fontHeightColorLineSpacingAffinity = fontHeightSimilarityRatio * colorSimilarity * lineSpacingAffinity
 
-                                // 라인 affinity ({행간 : 요소 평균 높이} 비)
-                                val lineSpacingAffinity = min(1.0, 1.0 / (lineSpacing.toDouble() / averageFontHeight))
+								if (fontHeightColorLineSpacingAffinity >= LINE_FONT_HEIGHT_COLOR_SPACING_AFFINITY_LIMIT) {
+									Timber.tag(TAG).d(
+                                     "groupLinesIntoParagraphs add 0-0-0-0 : "
+                                     + "${fontHeightSimilarityRatio._cutDecimal()}, "
+                                     + "${colorSimilarity._cutDecimal()}, "
+                                     + "${lineSpacingAffinity._cutDecimal()}, "
+                                     + "*${fontHeightColorLineSpacingAffinity._cutDecimal()}, "
+                                     + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height})"
+									)
+									paragraph.lines.add(line)
+									addedToParagraph = true
+									break
+								} else {
+									Timber.tag(TAG).v(
+                                     "groupLinesIntoParagraphs drop 0-0-0-1 : "
+                                     + "${fontHeightSimilarityRatio._cutDecimal()}, "
+                                     + "${colorSimilarity._cutDecimal()}, "
+                                     + "${lineSpacingAffinity._cutDecimal()}, "
+                                     + "*${fontHeightColorLineSpacingAffinity._cutDecimal()}, "
+                                     + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height})"
+									)
+								}
+							} else {
+								Timber.tag(TAG).v(
+                                 "groupLinesIntoParagraphs drop 0-0-1 : "
+                                 + "${fontHeightSimilarityRatio._cutDecimal()}, "
+                                 + "${writeDirectionOverlapRatio._cutDecimal()}, "
+                                 + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height})"
+								)
+							}
+						} else if (isLineReturnDirectionOverlaps) {
+							val axisSimilarityRatio = line.getAxisSimilarityRatio(closestLine)
+							val axisHeightSimilarityRatio = axisSimilarityRatio * fontHeightSimilarityRatio
 
-                                // 폰트높이 유사성 * 라인 font-background 유사성 * {행간 : 요소 평균 높이} 비 affinity
-                                val fontHeightColorLineSpacingAffinity = fontHeightSimilarityRatio * colorSimilarity * lineSpacingAffinity
+							if (axisHeightSimilarityRatio >= LINE_AXIS_HEIGHT_SIMILARITY_MINIMUM_RATIO) {
+								val writeDirectionDistance: Double = line.getWriteDirectionDistance(closestLine).toDouble()
+								val writeDirectionDistanceFontHeightRatio: Double = writeDirectionDistance / averageFontHeight
 
-                                // [condition 0-0-0-0] 
-                                if (fontHeightColorLineSpacingAffinity >= LINE_FONT_HEIGHT_COLOR_SPACING_AFFINITY_LIMIT) {
-                                    Timber.tag(TAG).d(
-                                        "groupLinesIntoParagraphs add 0-0-0-0 : "
-                                                + "${fontHeightSimilarityRatio._cutDecimal()}, "
-                                                + "${colorSimilarity._cutDecimal()}, "
-                                                + "${lineSpacingAffinity._cutDecimal()}, "
-                                                + "*${fontHeightColorLineSpacingAffinity._cutDecimal()}, "
-                                                + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height})"
-                                    )
-                                    paragraph.lines.add(line)
-                                    addedToParagraph = true
-                                    break
-                                }
-                                // [condition 0-0-0-1] 
-                                else {
-                                    Timber.tag(TAG).v(
-                                        "groupLinesIntoParagraphs drop 0-0-0-1 : "
-                                                + "${fontHeightSimilarityRatio._cutDecimal()}, "
-                                                + "${colorSimilarity._cutDecimal()}, "
-                                                + "${lineSpacingAffinity._cutDecimal()}, "
-                                                + "*${fontHeightColorLineSpacingAffinity._cutDecimal()}, "
-                                                + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height})"
-                                    )
-                                }
-                            }
-                            // [condition 0-0-1] 
-                            else {
-                                Timber.tag(TAG).v(
-                                    "groupLinesIntoParagraphs drop 0-0-1 : "
-                                            + "${fontHeightSimilarityRatio._cutDecimal()}, "
-                                            + "${writeDirectionOverlapRatio._cutDecimal()}, "
-                                            + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height})"
-                                )
-                            }
-                        }
+								if (writeDirectionDistanceFontHeightRatio <= LINE_WRITE_DIRECTION_DISTANCE_FONT_HEIGHT_RATIO_LIMIT) {
+									Timber.tag(TAG).d(
+                                     "groupLinesIntoParagraphs add 0-1-0-0 : "
+                                     + "${fontHeightSimilarityRatio._cutDecimal()}, "
+                                     + "${axisSimilarityRatio._cutDecimal()}, "
+                                     + "${axisHeightSimilarityRatio._cutDecimal()}, "
+                                     + "${writeDirectionDistance._cutDecimal()}, "
+                                     + "${writeDirectionDistanceFontHeightRatio._cutDecimal()}, "
+                                     + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height}))"
+									)
 
-                        // [condition 0-1] 줄바꿈 방향에서 일부 겹치는 경우
-                        else if (isLineReturnDirectionOverlaps) {
-                            /** 판단하려고 하는 새로운 라인과 기존 Paragraph 에서 새로운 라인에 가장 근접한 라인은 줄바꿈 방향으로 동일 선상에 위치해야 한다. */
-                            // 라인 중심축 유사율
-                            val axisSimilarityRatio = line.getAxisSimilarityRatio(closestLine)
+									if (writingDirection == WritingDirection.LTR) {
+										if (closestLine.boundingBox.right < line.boundingBox.right) {
+											paragraph.lines.add(line)
+										} else {
+											paragraph.lines.add(paragraph.lines.size - 1, line)
+										}
+									} else {
+										if (line.boundingBox.left < closestLine.boundingBox.left) {
+											paragraph.lines.add(line)
+										} else {
+											paragraph.lines.add(paragraph.lines.size - 1, line)
+										}
+									}
+									paragraph.hasParallelLines = true
+									addedToParagraph = true
+									break
+								} else {
+									Timber.tag(TAG).v(
+                                     "groupLinesIntoParagraphs drop 0-1-0-1 : "
+                                     + "${fontHeightSimilarityRatio._cutDecimal()}, "
+                                     + "${axisSimilarityRatio._cutDecimal()}, "
+                                     + "${axisHeightSimilarityRatio._cutDecimal()}, "
+                                     + "${writeDirectionDistance._cutDecimal()}, "
+                                     + "${writeDirectionDistanceFontHeightRatio}, "
+                                     + "${LINE_WRITE_DIRECTION_DISTANCE_FONT_HEIGHT_RATIO_LIMIT}, "
+                                     + "${(writeDirectionDistanceFontHeightRatio <= LINE_WRITE_DIRECTION_DISTANCE_FONT_HEIGHT_RATIO_LIMIT)}, "
+                                     + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height}))"
+									)
+								}
+							} else {
+								Timber.tag(TAG).v(
+                                 "groupLinesIntoParagraphs drop 0-1-1 : "
+                                 + "${fontHeightSimilarityRatio._cutDecimal()}, "
+                                 + "${axisSimilarityRatio._cutDecimal()}, "
+                                 + "${axisHeightSimilarityRatio._cutDecimal()}, "
+                                 + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height}))"
+								)
+							}
+						} else {
+							Timber.tag(TAG).v(
+                             "groupLinesIntoParagraphs drop 0-2 : "
+                             + "${fontHeightSimilarityRatio._cutDecimal()}, "
+                             + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height}))"
+							)
+						}
+					} else {
+						Timber.tag(TAG).v(
+                         "groupLinesIntoParagraphs drop 1 : "
+                         + "${fontHeightSimilarityRatio._cutDecimal()}, "
+                         + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height}))"
+						)
+					}
+				}
 
-                            // 라인 중심축 유사율 * line-closestLine 높이 유사율
-                            val axisHeightSimilarityRatio = axisSimilarityRatio * fontHeightSimilarityRatio
+				if (!addedToParagraph) {
+					paragraphs.add(0, Paragraph(mutableListOf(line), writingDirection))
+				}
+			}
 
-                            // [condition 0-1-0]
-                            if (axisHeightSimilarityRatio >= LINE_AXIS_HEIGHT_SIMILARITY_MINIMUM_RATIO) {
-                                /** 새로운 라인과 기존 Paragraph 에서 새로운 라인에 가장 근접한 라인은 텍스트 읽기 방향 일정 거리 이상 떨어져 있지 않아야 한다. */
-                                // 텍스트 읽기 방향 Line-Line 거리
-                                val writeDirectionDistance: Double = line.getWriteDirectionDistance(closestLine).toDouble()
-
-                                // (요소 간 거리 : 요소 평균 폰트높이) 비율
-                                val writeDirectionDistanceFontHeightRatio: Double = writeDirectionDistance / averageFontHeight
-
-                                // [condition 0-1-0-0]
-                                if (writeDirectionDistanceFontHeightRatio <= LINE_WRITE_DIRECTION_DISTANCE_FONT_HEIGHT_RATIO_LIMIT) {
-                                    Timber.tag(TAG).d(
-                                        "groupLinesIntoParagraphs add 0-1-0-0 : "
-                                                + "${fontHeightSimilarityRatio._cutDecimal()}, "
-                                                + "${axisSimilarityRatio._cutDecimal()}, "
-                                                + "${axisHeightSimilarityRatio._cutDecimal()}, "
-                                                + "${writeDirectionDistance._cutDecimal()}, "
-                                                + "${writeDirectionDistanceFontHeightRatio._cutDecimal()}, "
-                                                + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height}))"
-                                    )
-
-                                    if (writingDirection == WritingDirection.LTR) {
-                                        if (closestLine.boundingBox.right < line.boundingBox.right) {
-                                            paragraph.lines.add(line)
-                                        } else {
-                                            paragraph.lines.add(paragraph.lines.size - 1, line)
-                                        }
-                                    } else {
-                                        if (line.boundingBox.left < closestLine.boundingBox.left) {
-                                            paragraph.lines.add(line)
-                                        } else {
-                                            paragraph.lines.add(paragraph.lines.size - 1, line)
-                                        }
-                                    }
-                                    // 복수의 Line 들이 하나의 행을 이루게 된다
-                                    paragraph.hasParallelLines = true
-                                    addedToParagraph = true
-                                    break
-                                }
-                                // [condition 0-1-0-1]
-                                else {
-                                    Timber.tag(TAG).v(
-                                        "groupLinesIntoParagraphs drop 0-1-0-1 : "
-                                                + "${fontHeightSimilarityRatio._cutDecimal()}, "
-                                                + "${axisSimilarityRatio._cutDecimal()}, "
-                                                + "${axisHeightSimilarityRatio._cutDecimal()}, "
-                                                + "${writeDirectionDistance._cutDecimal()}, "
-                                                + "${writeDirectionDistanceFontHeightRatio}, "
-                                                + "${LINE_WRITE_DIRECTION_DISTANCE_FONT_HEIGHT_RATIO_LIMIT}, "
-                                                + "${(writeDirectionDistanceFontHeightRatio <= LINE_WRITE_DIRECTION_DISTANCE_FONT_HEIGHT_RATIO_LIMIT)}, "
-                                                + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height}))"
-                                    )
-                                }
-                            }
-                            // [condition 0-1-1]
-                            else {
-                                Timber.tag(TAG).v(
-                                    "groupLinesIntoParagraphs drop 0-1-1 : "
-                                            + "${fontHeightSimilarityRatio._cutDecimal()}, "
-                                            + "${axisSimilarityRatio._cutDecimal()}, "
-                                            + "${axisHeightSimilarityRatio._cutDecimal()}, "
-                                            + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height}))"
-                                )
-                            }
-                        }
-                        // [condition 0-2]
-                        else {
-                            Timber.tag(TAG).v(
-                                "groupLinesIntoParagraphs drop 0-2 : "
-                                        + "${fontHeightSimilarityRatio._cutDecimal()}, "
-                                        + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height}))"
-                            )
-                        }
-                    }
-                    // [condition 1]
-                    else {
-                        Timber.tag(TAG).v(
-                            "groupLinesIntoParagraphs drop 1 : "
-                                    + "${fontHeightSimilarityRatio._cutDecimal()}, "
-                                    + "${closestLine.representation}(${closestLine.height}) + ${line.representation}(${line.height}))"
-                        )
-                    }
-                }
-
-                if (!addedToParagraph) {
-                    paragraphs.add(0, Paragraph(mutableListOf(line), writingDirection))
-                }
-            }
-
-        return paragraphs
-    }
+		return paragraphs
+	}
 
     /**
      * groupLinesIntoParagraphs 에서 분석된 Paragraph 중
@@ -777,8 +725,8 @@ class VisionRepository @Inject constructor() {
                 lines.filter {
                     if (it != line) {
                         Timber.tag(TAG).i(
-                            "Split cluster "
-                                    + "$distanceLimit, ${abs(line.startPosition - it.startPosition)}, ${line.boundingBox}, ${line.representation}, ${it.boundingBox}, ${it.representation}"
+								  "Split cluster "
+								  + "$distanceLimit, ${abs(line.startPosition - it.startPosition)}, ${line.boundingBox}, ${line.representation}, ${it.boundingBox}, ${it.representation}"
                         )
                     }
                     it != line && abs(line.startPosition - it.startPosition) <= distanceLimit

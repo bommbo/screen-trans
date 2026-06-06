@@ -57,6 +57,12 @@ data class Sentence(
     val senseGroupCache: java.util.concurrent.ConcurrentHashMap<Int, SenseGroup> =
         java.util.concurrent.ConcurrentHashMap()
 
+	fun containsPoint(point: android.graphics.Point): Boolean {
+		return lines.any { line ->
+			line.boundingBox.contains(point.x, point.y)
+		}
+	}
+	
     /**
      * Returns the character offset of [word] inside [representation], or `null`
      * if the word is not part of this sentence. Offsets follow the same join
