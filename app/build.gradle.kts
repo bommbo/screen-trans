@@ -177,6 +177,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     implementation(libs.androidx.monitor)
+	implementation("com.huaban:jieba-analysis:1.0.2")
 }
 
 kapt {

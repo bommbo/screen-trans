@@ -94,6 +94,7 @@ import java.util.Locale
 import kotlin.math.sqrt
 
 import com.galaxy.airviewdictionary.data.local.screen.ScreenInfoHolder
+import com.galaxy.airviewdictionary.data.remote.translation.Language
 
 @Suppress("UNCHECKED_CAST")
 class TargetHandleViewModelFactory(
@@ -205,12 +206,12 @@ class TargetHandleViewModel(
                      * 신뢰할수 없는 기기. 앱 재실행 시 Play Integrity API 재요청 하지 않음.
                      */
                     if (
-                        secureAssessmentInfo.deviceInspection == DeviceInspection.KEYSTORE_NOT_AVAILABLE
-                        || secureAssessmentInfo.integrityResponse == IntegrityResponse.UNKNOWN_PACKAGE
-                        || secureAssessmentInfo.verdictAppRecognition == VerdictAppRecognition.UNEVALUATED
-                        || secureAssessmentInfo.verdictAppRecognition == VerdictAppRecognition.UNRECOGNIZED_VERSION
-                        || secureAssessmentInfo.verdictDeviceRecognition == VerdictDeviceRecognition.UNEVALUATED
-                        || secureAssessmentInfo.verdictAppLicensing == VerdictAppLicensing.UNEVALUATED
+                      secureAssessmentInfo.deviceInspection == DeviceInspection.KEYSTORE_NOT_AVAILABLE
+                      || secureAssessmentInfo.integrityResponse == IntegrityResponse.UNKNOWN_PACKAGE
+                      || secureAssessmentInfo.verdictAppRecognition == VerdictAppRecognition.UNEVALUATED
+                      || secureAssessmentInfo.verdictAppRecognition == VerdictAppRecognition.UNRECOGNIZED_VERSION
+                      || secureAssessmentInfo.verdictDeviceRecognition == VerdictDeviceRecognition.UNEVALUATED
+                      || secureAssessmentInfo.verdictAppLicensing == VerdictAppLicensing.UNEVALUATED
                     ) {
                         Timber.tag(TAG).e("신뢰할수 없는 기기. 앱 재실행 시 Play Integrity API 재요청 하지 않음.")
                         Timber.tag(TAG).i("secureAssessmentInfo.deviceInspection ${secureAssessmentInfo.deviceInspection}")
@@ -259,11 +260,11 @@ class TargetHandleViewModel(
                      * 신뢰할수 없는 환경. 앱 재실행 시 Play Integrity API 재요청.
                      */
                     else if (
-                        secureAssessmentInfo.deviceInspection == DeviceInspection.INTEGRITY_FAILURES_EXCEEDED
-                        || secureAssessmentInfo.verdictDeviceRecognition == VerdictDeviceRecognition.MEETS_BASIC_INTEGRITY
-                        || secureAssessmentInfo.deviceActivityLevel == DeviceActivityLevel.LEVEL_3
-                        || secureAssessmentInfo.deviceActivityLevel == DeviceActivityLevel.LEVEL_4
-                        || secureAssessmentInfo.deviceActivityLevel == DeviceActivityLevel.UNEVALUATED
+secureAssessmentInfo.deviceInspection == DeviceInspection.INTEGRITY_FAILURES_EXCEEDED
+|| secureAssessmentInfo.verdictDeviceRecognition == VerdictDeviceRecognition.MEETS_BASIC_INTEGRITY
+|| secureAssessmentInfo.deviceActivityLevel == DeviceActivityLevel.LEVEL_3
+|| secureAssessmentInfo.deviceActivityLevel == DeviceActivityLevel.LEVEL_4
+|| secureAssessmentInfo.deviceActivityLevel == DeviceActivityLevel.UNEVALUATED
 //                        || secureAssessmentInfo.verdictPlayProtect == VerdictPlayProtect.UNEVALUATED
                     ) {
                         Timber.tag(TAG).e("신뢰할수 없는 환경. 앱 재실행 시 Play Integrity API 재요청.")
@@ -286,24 +287,24 @@ class TargetHandleViewModel(
                     /**
                      * 플레이 스토어 업데이트가 필요합니다.
                      */
-//                    else if (secureAssessmentInfo.deviceInspection == DeviceInspection.PLAYSTORE_UPDATE_REQUIRED) {
-//                        Timber.tag(TAG).e("플레이 스토어 업데이트가 필요합니다.")
-//                        sendSecureAnalytics(secureAssessmentInfo)
-//                        delay(warnDelay)
-//                        MenuBarView.INSTANCE.clear()
-//                        TargetHandleView.INSTANCE.clear()
-//                        DialogView.INSTANCE.cast(
-//                            applicationContext = applicationContext,
-//                            isGlobalAlerts = true,
-//                            icon = Icons.Default.Upgrade,
-//                            dialogTitle = applicationContext.getString(R.string.message_playstore_update_required),
-//                            dialogText = applicationContext.getString(R.string.message_playstore_update_required_detail),
-//                            onConfirm = {
-//                                applicationContext.playStoreUpdate()
-//                                applicationContext.finish()
-//                            },
-//                        )
-//                    }
+					//                    else if (secureAssessmentInfo.deviceInspection == DeviceInspection.PLAYSTORE_UPDATE_REQUIRED) {
+					//                        Timber.tag(TAG).e("플레이 스토어 업데이트가 필요합니다.")
+					//                        sendSecureAnalytics(secureAssessmentInfo)
+					//                        delay(warnDelay)
+					//                        MenuBarView.INSTANCE.clear()
+					//                        TargetHandleView.INSTANCE.clear()
+					//                        DialogView.INSTANCE.cast(
+					//                            applicationContext = applicationContext,
+					//                            isGlobalAlerts = true,
+					//                            icon = Icons.Default.Upgrade,
+					//                            dialogTitle = applicationContext.getString(R.string.message_playstore_update_required),
+					//                            dialogText = applicationContext.getString(R.string.message_playstore_update_required_detail),
+					//                            onConfirm = {
+					//                                applicationContext.playStoreUpdate()
+					//                                applicationContext.finish()
+					//                            },
+					//                        )
+					//                    }
                     /**
                      * 알수 없는 앱 출처. 앱 재실행 시 Play Integrity API 재요청.
                      */
@@ -387,65 +388,65 @@ class TargetHandleViewModel(
     )
 
     private val serviceOperationInfoFlow: Flow<RemoteConfig> =
-        remoteConfigRepository.remoteConfigFlow
-            .filterNotNull()
-            .map { remoteConfig ->
-                Timber.tag(TAG).i("remoteConfig: $remoteConfig")
+				remoteConfigRepository.remoteConfigFlow
+					.filterNotNull()
+					.map { remoteConfig ->
+						Timber.tag(TAG).i("remoteConfig: $remoteConfig")
 
-                val serviceAvailable: Boolean = remoteConfig[RemoteConfigRepository.SERVICE_AVAILABLE_KEY]?.asString()?.let {
-                    val jsonObject = JSONObject(it)
-                    Timber.tag(TAG).d("jsonObject: $jsonObject")
-                    val defaultServiceAvailable = jsonObject.getBoolean("default")
-                    Timber.tag(TAG).d("defaultServiceAvailable: $defaultServiceAvailable")
-                    jsonObject.optBoolean(Locale.getDefault().country, defaultServiceAvailable)
-                } ?: true
-                Timber.tag(TAG).i("serviceAvailable: $serviceAvailable")
+						val serviceAvailable: Boolean = remoteConfig[RemoteConfigRepository.SERVICE_AVAILABLE_KEY]?.asString()?.let {
+							val jsonObject = JSONObject(it)
+							Timber.tag(TAG).d("jsonObject: $jsonObject")
+							val defaultServiceAvailable = jsonObject.getBoolean("default")
+							Timber.tag(TAG).d("defaultServiceAvailable: $defaultServiceAvailable")
+							jsonObject.optBoolean(Locale.getDefault().country, defaultServiceAvailable)
+						} ?: true
+						Timber.tag(TAG).i("serviceAvailable: $serviceAvailable")
 
-                val packageInfo = applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0)
-                val versionCode: Long = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    packageInfo.longVersionCode
-                } else {
-                    packageInfo.versionCode.toLong()
-                }
-                Timber.tag(TAG).i("versionCode: $versionCode")
-                val forceUpdateVersionCode = remoteConfig[RemoteConfigRepository.FORCE_UPDATE_VERSION_CODE_KEY]?.asLong() ?: 0
+						val packageInfo = applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0)
+						val versionCode: Long = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+							packageInfo.longVersionCode
+						} else {
+							packageInfo.versionCode.toLong()
+						}
+						Timber.tag(TAG).i("versionCode: $versionCode")
+						val forceUpdateVersionCode = remoteConfig[RemoteConfigRepository.FORCE_UPDATE_VERSION_CODE_KEY]?.asLong() ?: 0
 
-                val remoteConfigApiKeyVersionAzure = remoteConfig[RemoteConfigRepository.API_KEY_VERSION_AZURE]?.asLong() ?: 0
-                val forceUpdateApiKeyAzure = (ApiKeyInfo.getApiKeyVersionAzure(applicationContext) ?: 1) < remoteConfigApiKeyVersionAzure && ApiKeyInfo.getApiKeyAzure(applicationContext) != null
-                val remoteConfigApiKeyVersionDeepl = remoteConfig[RemoteConfigRepository.API_KEY_VERSION_DEEPL]?.asLong() ?: 0
-                val forceUpdateApiKeyDeepl = (ApiKeyInfo.getApiKeyVersionDeepl(applicationContext) ?: 1) < remoteConfigApiKeyVersionDeepl && ApiKeyInfo.getApiKeyDeepl(applicationContext) != null
-                val remoteConfigApiKeyVersionPapago = remoteConfig[RemoteConfigRepository.API_KEY_VERSION_PAPAGO]?.asLong() ?: 0
-                val forceUpdateApiKeyPapago = (ApiKeyInfo.getApiKeyVersionPapago(applicationContext) ?: 1) < remoteConfigApiKeyVersionPapago && ApiKeyInfo.getApiKeyPapago(applicationContext) != null
-                val remoteConfigApiKeyVersionYandex = remoteConfig[RemoteConfigRepository.API_KEY_VERSION_YANDEX]?.asLong() ?: 0
-                val forceUpdateApiKeyYandex = (ApiKeyInfo.getApiKeyVersionYandex(applicationContext) ?: 1) < remoteConfigApiKeyVersionYandex && ApiKeyInfo.getApiKeyYandex(applicationContext) != null
-                val remoteConfigApiKeyVersionChatgpt = remoteConfig[RemoteConfigRepository.API_KEY_VERSION_CHATGPT]?.asLong() ?: 0
-                val forceUpdateApiKeyChatgpt =
-                    (ApiKeyInfo.getApiKeyVersionChatgpt(applicationContext) ?: 1) < remoteConfigApiKeyVersionChatgpt && ApiKeyInfo.getApiKeyChatgpt(applicationContext) != null
+						val remoteConfigApiKeyVersionAzure = remoteConfig[RemoteConfigRepository.API_KEY_VERSION_AZURE]?.asLong() ?: 0
+						val forceUpdateApiKeyAzure = (ApiKeyInfo.getApiKeyVersionAzure(applicationContext) ?: 1) < remoteConfigApiKeyVersionAzure && ApiKeyInfo.getApiKeyAzure(applicationContext) != null
+						val remoteConfigApiKeyVersionDeepl = remoteConfig[RemoteConfigRepository.API_KEY_VERSION_DEEPL]?.asLong() ?: 0
+						val forceUpdateApiKeyDeepl = (ApiKeyInfo.getApiKeyVersionDeepl(applicationContext) ?: 1) < remoteConfigApiKeyVersionDeepl && ApiKeyInfo.getApiKeyDeepl(applicationContext) != null
+						val remoteConfigApiKeyVersionPapago = remoteConfig[RemoteConfigRepository.API_KEY_VERSION_PAPAGO]?.asLong() ?: 0
+						val forceUpdateApiKeyPapago = (ApiKeyInfo.getApiKeyVersionPapago(applicationContext) ?: 1) < remoteConfigApiKeyVersionPapago && ApiKeyInfo.getApiKeyPapago(applicationContext) != null
+						val remoteConfigApiKeyVersionYandex = remoteConfig[RemoteConfigRepository.API_KEY_VERSION_YANDEX]?.asLong() ?: 0
+						val forceUpdateApiKeyYandex = (ApiKeyInfo.getApiKeyVersionYandex(applicationContext) ?: 1) < remoteConfigApiKeyVersionYandex && ApiKeyInfo.getApiKeyYandex(applicationContext) != null
+						val remoteConfigApiKeyVersionChatgpt = remoteConfig[RemoteConfigRepository.API_KEY_VERSION_CHATGPT]?.asLong() ?: 0
+						val forceUpdateApiKeyChatgpt =
+							(ApiKeyInfo.getApiKeyVersionChatgpt(applicationContext) ?: 1) < remoteConfigApiKeyVersionChatgpt && ApiKeyInfo.getApiKeyChatgpt(applicationContext) != null
 
-                Timber.tag(TAG).d("remoteConfigApiKeyVersionAzure: $remoteConfigApiKeyVersionAzure")
-                Timber.tag(TAG).d("forceUpdateApiKeyAzure: $forceUpdateApiKeyAzure")
-                Timber.tag(TAG).d("remoteConfigApiKeyVersionDeepl: $remoteConfigApiKeyVersionDeepl")
-                Timber.tag(TAG).d("forceUpdateApiKeyDeepl: $forceUpdateApiKeyDeepl")
-                Timber.tag(TAG).d("remoteConfigApiKeyVersionPapago: $remoteConfigApiKeyVersionPapago")
-                Timber.tag(TAG).d("forceUpdateApiKeyPapago: $forceUpdateApiKeyPapago")
-                Timber.tag(TAG).d("remoteConfigApiKeyVersionYandex: $remoteConfigApiKeyVersionYandex")
-                Timber.tag(TAG).d("forceUpdateApiKeyYandex: $forceUpdateApiKeyYandex")
-                Timber.tag(TAG).d("remoteConfigApiKeyVersionChatgpt: $remoteConfigApiKeyVersionChatgpt")
-                Timber.tag(TAG).d("forceUpdateApiKeyChatgpt: $forceUpdateApiKeyChatgpt")
+						Timber.tag(TAG).d("remoteConfigApiKeyVersionAzure: $remoteConfigApiKeyVersionAzure")
+						Timber.tag(TAG).d("forceUpdateApiKeyAzure: $forceUpdateApiKeyAzure")
+						Timber.tag(TAG).d("remoteConfigApiKeyVersionDeepl: $remoteConfigApiKeyVersionDeepl")
+						Timber.tag(TAG).d("forceUpdateApiKeyDeepl: $forceUpdateApiKeyDeepl")
+						Timber.tag(TAG).d("remoteConfigApiKeyVersionPapago: $remoteConfigApiKeyVersionPapago")
+						Timber.tag(TAG).d("forceUpdateApiKeyPapago: $forceUpdateApiKeyPapago")
+						Timber.tag(TAG).d("remoteConfigApiKeyVersionYandex: $remoteConfigApiKeyVersionYandex")
+						Timber.tag(TAG).d("forceUpdateApiKeyYandex: $forceUpdateApiKeyYandex")
+						Timber.tag(TAG).d("remoteConfigApiKeyVersionChatgpt: $remoteConfigApiKeyVersionChatgpt")
+						Timber.tag(TAG).d("forceUpdateApiKeyChatgpt: $forceUpdateApiKeyChatgpt")
 
-                RemoteConfig(
-                    serviceAvailable = serviceAvailable,
-                    latestVersionCode = remoteConfig[RemoteConfigRepository.LATEST_VERSION_CODE_KEY]?.asLong() ?: 0,
-                    forceUpdate = versionCode < forceUpdateVersionCode,
-                    forceUpdateApiKey = forceUpdateApiKeyAzure || forceUpdateApiKeyDeepl || forceUpdateApiKeyPapago || forceUpdateApiKeyYandex || forceUpdateApiKeyChatgpt,
-                    apiKeyVersionAzure = remoteConfigApiKeyVersionAzure.toInt(),
-                    apiKeyVersionDeepl = remoteConfigApiKeyVersionDeepl.toInt(),
-                    apiKeyVersionPapago = remoteConfigApiKeyVersionPapago.toInt(),
-                    apiKeyVersionYandex = remoteConfigApiKeyVersionYandex.toInt(),
-                    apiKeyVersionChatgpt = remoteConfigApiKeyVersionChatgpt.toInt(),
-                )
-            }
-            .distinctUntilChanged()
+						RemoteConfig(
+							serviceAvailable = serviceAvailable,
+							latestVersionCode = remoteConfig[RemoteConfigRepository.LATEST_VERSION_CODE_KEY]?.asLong() ?: 0,
+							forceUpdate = versionCode < forceUpdateVersionCode,
+							forceUpdateApiKey = forceUpdateApiKeyAzure || forceUpdateApiKeyDeepl || forceUpdateApiKeyPapago || forceUpdateApiKeyYandex || forceUpdateApiKeyChatgpt,
+							apiKeyVersionAzure = remoteConfigApiKeyVersionAzure.toInt(),
+							apiKeyVersionDeepl = remoteConfigApiKeyVersionDeepl.toInt(),
+							apiKeyVersionPapago = remoteConfigApiKeyVersionPapago.toInt(),
+							apiKeyVersionYandex = remoteConfigApiKeyVersionYandex.toInt(),
+							apiKeyVersionChatgpt = remoteConfigApiKeyVersionChatgpt.toInt(),
+						)
+					}
+					.distinctUntilChanged()
 
     private fun collectServiceOperationInfoFlow() {
         viewModelScope.launch {
@@ -504,17 +505,17 @@ class TargetHandleViewModel(
     private var _textDetectMode = TextDetectMode.SENTENCE
 
     val textDetectMode: TextDetectMode
-        get() = _textDetectMode
+    get() = _textDetectMode
 
     private var _dragHandleDocking = true
 
     val dragHandleDocking: Boolean
-        get() = _dragHandleDocking
+    get() = _dragHandleDocking
 
     private var _dockingDelay = 3000L
 
     val dockingDelay: Long
-        get() = _dockingDelay
+    get() = _dockingDelay
 
     private var ttsSpeechRate = 1.0f
 
@@ -568,10 +569,10 @@ class TargetHandleViewModel(
                     if (motionEvent == MotionEvent.ACTION_DOWN) {
                         Timber.tag(TAG).i("#### TargetHandle motionEvent MotionEvent.ACTION_DOWN ####")
                         if (
-                            textDetectMode == TextDetectMode.WORD
-                            || textDetectMode == TextDetectMode.SENTENCE
-                            || textDetectMode == TextDetectMode.SENSE_GROUP
-                            || textDetectMode == TextDetectMode.PARAGRAPH
+                          textDetectMode == TextDetectMode.WORD
+                          || textDetectMode == TextDetectMode.SENTENCE
+                          || textDetectMode == TextDetectMode.SENSE_GROUP
+                          || textDetectMode == TextDetectMode.PARAGRAPH
                         ) {
                             requestCapture()
                         }
@@ -603,13 +604,13 @@ class TargetHandleViewModel(
             Timber.tag(TAG).d("requestCapture viewModelScope.launch -------------- 2 $captureResponse")
             if (captureResponse is CaptureResponse.Success) {
                 endTime = System.nanoTime()
-//                val duration = (endTime - startTime) / 1_000_000 // 나노초를 밀리초로 변환
+				//                val duration = (endTime - startTime) / 1_000_000 // 나노초를 밀리초로 변환
                 // Timber.tag(TAG).d("captureRepository.request() 실행 시간: $duration 밀리초")
 
                 Timber.tag(TAG).d("captureResponse.bitmap ${captureResponse.bitmap.width} ${captureResponse.bitmap.height}")
 
-//                 Test 캡처 이미지 확인
-//                 TestCapturedActivity.start(applicationContext, captureResponse.bitmap)
+				//                 Test 캡처 이미지 확인
+				//                 TestCapturedActivity.start(applicationContext, captureResponse.bitmap)
 
                 val motionEventState = motionEventFlow.first()
                 Timber.tag(TAG).d("requestCapture motionEventState $motionEventState")
@@ -677,13 +678,13 @@ class TargetHandleViewModel(
             // Timber.tag(TAG).d("visionRepository.request() 실행 시간: $duration 밀리초")
 
             // test VisionText 확인
-//            TestVisionTextActivity.start(
-//                applicationContext = applicationContext,
-//                capturedBitmap = capturedBitmap,
-//                analyzedText = visionResponse.analyzed.first,
-//                analyzedParagraphs = visionResponse.analyzed.second,
-//                textDetectMode = textDetectMode,
-//            )
+			//            TestVisionTextActivity.start(
+			//                applicationContext = applicationContext,
+			//                capturedBitmap = capturedBitmap,
+			//                analyzedText = visionResponse.analyzed.first,
+			//                analyzedParagraphs = visionResponse.analyzed.second,
+			//                textDetectMode = textDetectMode,
+			//            )
 
             val motionEventState = motionEventFlow.first()
             if (motionEventState == MotionEvent.ACTION_DOWN || motionEventState == MotionEvent.ACTION_MOVE) {
@@ -707,7 +708,7 @@ class TargetHandleViewModel(
 
     /** 포인터 멈춤 으로 인정되는 시간 마진 */
     private val POINTER_STOPPED_MARGIN_DURATION: Long
-        get() = if (textDetectMode == TextDetectMode.SELECT) 220 else 80
+    get() = if (textDetectMode == TextDetectMode.SELECT) 220 else 80
 
     /**
      * [pointerPositionFlow] (포인터 위치) Flow 를 포인터가 머무는 위치로 변환 발행.
@@ -803,73 +804,121 @@ class TargetHandleViewModel(
         }
     }.distinctUntilChanged()
 
-    private suspend fun getPointerPositionedVisionText(
-        visionResult: com.galaxy.airviewdictionary.data.local.vision.model.Transaction,
-        pointerPosition: Point,
-        textDetectMode: TextDetectMode,
-    ): VisionText? {
-        if (textDetectMode == TextDetectMode.SELECT) {
-            val boundingBox = visionResult.text.getBoundingBoxUnion()
-            val averageTextBlockHeight = visionResult.text.getAverageTextBlockHeight()
-            val writingDirection = visionResult.mostFrequentWritingDirection()
-            if (boundingBox != null && averageTextBlockHeight > 0 && writingDirection != null) {
-                return Word(
-                    boundingBox = boundingBox,
-                    representation = visionResult.text.text,
-                    writingDirection = writingDirection,
-                    chars = emptyList(),
-                    presetFontHeight = averageTextBlockHeight
-                )
-            }
-            return null
-        }
+	private suspend fun getPointerPositionedVisionText(
+		visionResult: com.galaxy.airviewdictionary.data.local.vision.model.Transaction,
+		pointerPosition: Point,
+		textDetectMode: TextDetectMode,
+	): VisionText? {
+		if (textDetectMode == TextDetectMode.SELECT) {
+			val boundingBox = visionResult.text.getBoundingBoxUnion()
+			val averageTextBlockHeight = visionResult.text.getAverageTextBlockHeight()
+			val writingDirection = visionResult.mostFrequentWritingDirection()
+			if (boundingBox != null && averageTextBlockHeight > 0 && writingDirection != null) {
+				return Word(
+					boundingBox = boundingBox,
+					representation = visionResult.text.text,
+					writingDirection = writingDirection,
+					chars = emptyList(),
+					presetFontHeight = averageTextBlockHeight
+				)
+			}
+			return null
+		}
 
-        val positionedParagraph: Paragraph? = visionResult.paragraphs.find { paragraph ->
-            paragraph.boundingBox.contains(pointerPosition.x, pointerPosition.y)
-        }
-//        Timber.tag(TAG).d("pointerPosition.x [${pointerPosition.x}] pointerPosition.x [${pointerPosition.x}] positionedParagraph [${positionedParagraph?.representation}]")
-        if (textDetectMode == TextDetectMode.PARAGRAPH) {
-            return positionedParagraph
-        }
+		val positionedParagraph: Paragraph? = visionResult.paragraphs.find { paragraph ->
+			paragraph.boundingBox.contains(pointerPosition.x, pointerPosition.y)
+		}
 
-        if (textDetectMode == TextDetectMode.SENTENCE) {
-            positionedParagraph?.sentences?.forEach {
-//                Timber.tag(TAG).d("sentence : ${it.boundingBox}, ${it.representation}")
-//                it.lines.forEach {
-//                    Timber.tag(TAG).i("line : ${it.boundingBox}, ${it.representation}")
-//                }
-//                Timber.tag(TAG).i(
-//                    "boundingPolygon : ${it.boundingPolygon.points}, $pointerPosition ${
-//                        it.boundingPolygon.contains(pointerPosition)
-//                    }"
-//                )
-            }
-            return positionedParagraph?.sentences?.find { sentence ->
+		if (textDetectMode == TextDetectMode.PARAGRAPH) {
+			return positionedParagraph
+		}
+
+		if (textDetectMode == TextDetectMode.SENTENCE) {
+			return positionedParagraph?.sentences?.find { sentence ->
 				sentence.containsPoint(pointerPosition)
-            }
-        }
+			}
+		}
 
-        if (textDetectMode == TextDetectMode.SENSE_GROUP) {
-            val positionedSentence: Sentence? = positionedParagraph?.sentences?.find { sentence ->
+		if (textDetectMode == TextDetectMode.SENSE_GROUP) {
+			val positionedSentence: Sentence? = positionedParagraph?.sentences?.find { sentence ->
 				sentence.containsPoint(pointerPosition)
-            }
-            return resolveSenseGroupVisionText(
-                sentence = positionedSentence,
-                pointerPosition = pointerPosition,
-                sourceLanguageCode = visionResult.detectedLanguageCode,
-            )
-        }
+			}
+			return resolveSenseGroupVisionText(
+				sentence = positionedSentence,
+				pointerPosition = pointerPosition,
+				sourceLanguageCode = visionResult.detectedLanguageCode,
+			)
+		}
 
-        val positionedLine: Line? = positionedParagraph?.lines?.find { line ->
-            val expandedRect = expandedRect(line.boundingBox)
-            expandedRect.contains(pointerPosition.x, pointerPosition.y)
-        }
-        val positionedWord: Word? = positionedLine?.words?.find { word ->
-            val expandedRect = expandedRect(word.boundingBox)
-            expandedRect.contains(pointerPosition.x, pointerPosition.y)
-        }
-        return positionedWord
-    }
+		// WORD 모드
+		val positionedLine: Line? = positionedParagraph?.lines?.find { line ->
+			val expandedRect = expandedRect(line.boundingBox)
+			expandedRect.contains(pointerPosition.x, pointerPosition.y)
+		}
+		val positionedWord: Word? = positionedLine?.words?.find { word ->
+			val expandedRect = expandedRect(word.boundingBox)
+			expandedRect.contains(pointerPosition.x, pointerPosition.y)
+		}
+
+		positionedWord ?: return null
+
+		// ★ 무공백 언어：균등 분배로 Char 명중 판정 + 균등 분배 boundingBox 사용
+		if (Language.isNonSpacingLanguage(visionResult.detectedLanguageCode)) {
+			val chars = positionedWord.chars
+
+			if (chars.size > 1) {
+				val wordLeft = positionedWord.boundingBox.left
+				val wordRight = positionedWord.boundingBox.right
+				val charWidth = (wordRight - wordLeft).toFloat() / chars.size
+
+				val idx = chars.indices.find { i ->
+					val charLeft = (wordLeft + i * charWidth).toInt()
+					val charRight = (wordLeft + (i + 1) * charWidth).toInt()
+					val uniformRect = android.graphics.Rect(
+						charLeft,
+						positionedWord.boundingBox.top,
+						charRight,
+						positionedWord.boundingBox.bottom
+					)
+					expandedRect(uniformRect).contains(pointerPosition.x, pointerPosition.y)
+				}
+
+				if (idx != null) {
+					// 균등 분배 구간을 boundingBox 로 사용 → 하이라이트 프레임이 정확히 단자 크기로
+					val uniformBoundingBox = android.graphics.Rect(
+						(wordLeft + idx * charWidth).toInt(),
+						positionedWord.boundingBox.top,
+						(wordLeft + (idx + 1) * charWidth).toInt(),
+						positionedWord.boundingBox.bottom
+					)
+					Timber.tag("CHAR_HIT").d(
+																					"uniform hit: pointer=(${pointerPosition.x},${pointerPosition.y}) " +
+														   "word='${positionedWord.representation}' " +
+																  "idx=$idx → char='${chars[idx].representation}' " +
+								 "uniformBox=$uniformBoundingBox"
+					)
+					return Word(
+						boundingBox = uniformBoundingBox,
+						representation = chars[idx].representation,
+						writingDirection = positionedWord.writingDirection,
+						chars = listOf(chars[idx]),
+						presetFontHeight = positionedWord.fontHeight
+					)
+				}
+			} else if (chars.size == 1) {
+				// 단자 하나짜리는 word boundingBox 그대로 사용
+				return Word(
+					boundingBox = positionedWord.boundingBox,
+					representation = chars[0].representation,
+					writingDirection = positionedWord.writingDirection,
+					chars = listOf(chars[0]),
+					presetFontHeight = positionedWord.fontHeight
+				)
+			}
+		}
+
+		return positionedWord
+	}
 
     /**
      * SENSE_GROUP 모드 hit-test 의 본체.
@@ -990,125 +1039,168 @@ class TargetHandleViewModel(
      * - 해당 text 에 대한 번역을 요청한다.
      * - 번역이 완료되면 TranslationView 를 launch 한다.
      */
-    private fun collectVisionTextForTranslationView() {
-        viewModelScope.launch {
-            pointerPositionedVisionTextFlow
-                .distinctUntilChanged { old, new ->
-                    old?.representation == new?.representation
-                }
-                .filterNotNull()
-                .collect { pointerPositionedVisionText ->
-                    VisionTextView.INSTANCE.cast(applicationContext, pointerPositionedVisionText)
+	private fun collectVisionTextForTranslationView() {
+		viewModelScope.launch {
+			pointerPositionedVisionTextFlow
+				.distinctUntilChanged { old, new ->
+					old?.representation == new?.representation
+				}
+				.filterNotNull()
+				.collect { pointerPositionedVisionText ->
+					VisionTextView.INSTANCE.cast(applicationContext, pointerPositionedVisionText)
 
-                    visionResultFlow.value?.let { visionResultTransaction ->
-                        val translationKitType: TranslationKitType = preferenceRepository.translationKitTypeFlow.first()
-                        val targetLanguageCode: String = preferenceRepository.targetLanguageCodeFlow.first()
-                        // Timber.tag(TAG).d("kitType $kitType")
-                        // Timber.tag(TAG).d("targetLanguageCode $targetLanguageCode")
-                        val motionEventState = motionEventFlow.first()
-                        if (motionEventState == MotionEvent.ACTION_DOWN || motionEventState == MotionEvent.ACTION_MOVE) {
-                            translateStatusFlow.value = TranslateStatus.Requested
+					visionResultFlow.value?.let { visionResultTransaction ->
+						val translationKitType: TranslationKitType = preferenceRepository.translationKitTypeFlow.first()
+						val targetLanguageCode: String = preferenceRepository.targetLanguageCodeFlow.first()
+						val motionEventState = motionEventFlow.first()
+						if (motionEventState == MotionEvent.ACTION_DOWN || motionEventState == MotionEvent.ACTION_MOVE) {
+							translateStatusFlow.value = TranslateStatus.Requested
 
-                            Timber.tag(TAG).d("sourceText ${pointerPositionedVisionText.representation}")
+							Timber.tag(TAG).d("sourceText ${pointerPositionedVisionText.representation}")
 
-                            // SENSE_GROUP fast path: chunk 의 pre-computed translation 이 있다면
-                            // 번역 엔진(및 correction) 호출을 모두 건너뛰고 곧바로 TranslationView 에
-                            // 결과를 전달한다. translation 이 빈 문자열이면 chunk 가 실패한 케이스
-                            // 이므로 아래의 normal flow 로 폴백한다.
-                            if (
-                                pointerPositionedVisionText is SenseGroupVisionText &&
-                                pointerPositionedVisionText.precomputedTranslation.isNotBlank()
-                            ) {
-                                val chunkText = pointerPositionedVisionText.representation
-                                val chunkTranslation = pointerPositionedVisionText.precomputedTranslation
-                                Timber.tag(TAG).d("SENSE_GROUP precomputed: [$chunkText] -> [$chunkTranslation]")
-                                translateStatusFlow.value = TranslateStatus.Translated
-                                val transaction = Transaction(
-                                    sourceLanguageCode = visionResultTransaction.detectedLanguageCode,
-                                    targetLanguageCode = targetLanguageCode,
-                                    sourceText = chunkText,
-                                    translationKitType = translationKitType,
-                                    detectedLanguageCode = visionResultTransaction.detectedLanguageCode,
-                                    correctionKitType = null,
-                                    correctedText = null,
-                                    resultText = chunkTranslation,
-                                )
-                                TranslationView.INSTANCE.cast(
-                                    applicationContext,
-                                    transaction,
-                                    pointerPositionedVisionText
-                                )
-                                pointerPositionedTranslationFlow.value = transaction
-                                return@let
-                            }
+							if (
+							  pointerPositionedVisionText is SenseGroupVisionText &&
+							  pointerPositionedVisionText.precomputedTranslation.isNotBlank()
+							) {
+								val chunkText = pointerPositionedVisionText.representation
+								val chunkTranslation = pointerPositionedVisionText.precomputedTranslation
+								Timber.tag(TAG).d("SENSE_GROUP precomputed: [$chunkText] -> [$chunkTranslation]")
+								translateStatusFlow.value = TranslateStatus.Translated
+								val transaction = Transaction(
+									sourceLanguageCode = visionResultTransaction.detectedLanguageCode,
+									targetLanguageCode = targetLanguageCode,
+									sourceText = chunkText,
+									translationKitType = translationKitType,
+									detectedLanguageCode = visionResultTransaction.detectedLanguageCode,
+									correctionKitType = null,
+									correctedText = null,
+									resultText = chunkTranslation,
+								)
+								TranslationView.INSTANCE.cast(applicationContext, transaction, pointerPositionedVisionText)
+								pointerPositionedTranslationFlow.value = transaction
+								return@let
+							}
 
-                            var correctedText: String? = null
-                            val useCorrectionKit: Boolean = preferenceRepository.useCorrectionKitFlow.first()
-                            val correctionKitType: CorrectionKitType = preferenceRepository.correctionKitTypeFlow.first()
-                            val textDetectMode: TextDetectMode = preferenceRepository.textDetectModeFlow.first()
-                            // TextDetectMode.WORD 이거나 TranslationKitType.DEEPL 인 경우 AI 보정 하지 않음
-                            Timber.tag(TAG).d("useCorrectionKit $useCorrectionKit")
-                            Timber.tag(TAG).d("correctionKitType $correctionKitType")
-                            Timber.tag(TAG).d("textDetectMode $textDetectMode")
-                            Timber.tag(TAG).d("translationKitType $translationKitType")
-                            if (useCorrectionKit && textDetectMode != TextDetectMode.WORD && translationKitType != TranslationKitType.DEEPL) {
-                                correctedText = correctionRepository.request(
-                                    sourceLanguageCode = visionResultTransaction.detectedLanguageCode,
-                                    sourceText = pointerPositionedVisionText.representation,
-                                    correctionKitType = correctionKitType,
-                                )
-                                Timber.tag(TAG).d("correctionResponse correctedText $correctedText")
-                            }
+							var correctedText: String? = null
+							val useCorrectionKit: Boolean = preferenceRepository.useCorrectionKitFlow.first()
+							val correctionKitType: CorrectionKitType = preferenceRepository.correctionKitTypeFlow.first()
+							val textDetectMode: TextDetectMode = preferenceRepository.textDetectModeFlow.first()
+							Timber.tag(TAG).d("useCorrectionKit $useCorrectionKit")
+							Timber.tag(TAG).d("correctionKitType $correctionKitType")
+							Timber.tag(TAG).d("textDetectMode $textDetectMode")
+							Timber.tag(TAG).d("translationKitType $translationKitType")
+							if (useCorrectionKit && textDetectMode != TextDetectMode.WORD && translationKitType != TranslationKitType.DEEPL) {
+								correctedText = correctionRepository.request(
+									sourceLanguageCode = visionResultTransaction.detectedLanguageCode,
+									sourceText = pointerPositionedVisionText.representation,
+									correctionKitType = correctionKitType,
+								)
+								Timber.tag(TAG).d("correctionResponse correctedText $correctedText")
+							}
 
-                            val motionEventState = motionEventFlow.first()
-                            Timber.tag(TAG).d("correctionResponse motionEventState $motionEventState")
-                            if (motionEventState == MotionEvent.ACTION_DOWN || motionEventState == MotionEvent.ACTION_MOVE) {
-                                translationRepository.request(
-                                    translationKitType,
-                                    visionResultTransaction.detectedLanguageCode,
-                                    targetLanguageCode,
-                                    pointerPositionedVisionText.representation,
-                                    correctedText
-                                )
-                                    .also {
-                                        val motionEventState = motionEventFlow.first()
-                                        if (motionEventState == MotionEvent.ACTION_DOWN || motionEventState == MotionEvent.ACTION_MOVE) {
-                                            translateStatusFlow.value = TranslateStatus.Translated
+							val motionEventState2 = motionEventFlow.first()
+							Timber.tag(TAG).d("correctionResponse motionEventState $motionEventState2")
+							if (motionEventState2 == MotionEvent.ACTION_DOWN || motionEventState2 == MotionEvent.ACTION_MOVE) {
+								translationRepository.request(
+									translationKitType,
+									visionResultTransaction.detectedLanguageCode,
+									targetLanguageCode,
+									pointerPositionedVisionText.representation,
+									correctedText
+								).also { translationResponse ->
+									val motionEventState3 = motionEventFlow.first()
+									if (motionEventState3 == MotionEvent.ACTION_DOWN || motionEventState3 == MotionEvent.ACTION_MOVE) {
+										translateStatusFlow.value = TranslateStatus.Translated
 
-                                            when (it) {
-                                                is TranslationResponse.Success -> {
-                                                    val transaction = Transaction(
-                                                        sourceLanguageCode = it.result.sourceLanguageCode,
-                                                        targetLanguageCode = it.result.targetLanguageCode,
-                                                        sourceText = pointerPositionedVisionText.representation,
-                                                        translationKitType = it.result.translationKitType,
-                                                        detectedLanguageCode = it.result.detectedLanguageCode,
-                                                        correctionKitType = correctionKitType,
-                                                        correctedText = correctedText,
-                                                        resultText = it.result.resultText,
-                                                    )
-                                                    Timber.tag(TAG).d("translationRepository Translated transaction $transaction")
+										when (translationResponse) {
+											is TranslationResponse.Success -> {
+												// ★ WORD 모드 + 무공백 언어: 语义词 추가 번역
+												var semanticSourceText: String? = null
+												var semanticResultText: String? = null
 
-                                                    TranslationView.INSTANCE.cast(
-                                                        applicationContext,
-                                                        transaction,
-                                                        pointerPositionedVisionText
-                                                    )
-                                                    pointerPositionedTranslationFlow.value = transaction
-                                                }
+												Timber.tag("SEMANTIC_TRANS").d(
+																																																		   "textDetectMode=$textDetectMode " +
+																																																																																																																															"isNonSpacing=${Language.isNonSpacingLanguage(visionResultTransaction.detectedLanguageCode)} " +
+																																"detectedLang=${visionResultTransaction.detectedLanguageCode}"
+												)
 
-                                                is TranslationResponse.Error -> {
-                                                    Timber.tag(TAG).d("Response Error ${it.t}")
-                                                }
-                                            }
-                                        }
-                                    }
-                            }
-                        }
-                    }
-                }
-        }
-    }
+												if (
+												  textDetectMode == TextDetectMode.WORD &&
+												  Language.isNonSpacingLanguage(visionResultTransaction.detectedLanguageCode)
+												) {
+													Timber.tag("SEMANTIC_TRANS").d("entered semantic block")
+
+													val charInWord = (pointerPositionedVisionText as? Word)?.chars?.firstOrNull()
+													Timber.tag("SEMANTIC_TRANS").d("charInWord=$charInWord")
+
+													val positionedParagraph = visionResultTransaction.paragraphs.find { paragraph ->
+														paragraph.boundingBox.contains(
+															pointerPositionedVisionText.boundingBox.centerX(),
+															pointerPositionedVisionText.boundingBox.centerY()
+														)
+													}
+													Timber.tag("SEMANTIC_TRANS").d("positionedParagraph=${positionedParagraph?.representation?.take(20)}")
+
+													val semanticWord = positionedParagraph?.semanticWords?.find { sw ->
+														sw.chars.any { it == charInWord }
+													}
+													Timber.tag("SEMANTIC_TRANS").d(
+																																																								   "semanticWord=${semanticWord?.text} " +
+																												"charText=${pointerPositionedVisionText.representation}"
+													)
+
+													// 语义词이 단자와 다를 때만 추가 번역
+													if (semanticWord != null && semanticWord.text != pointerPositionedVisionText.representation) {
+														Timber.tag("SEMANTIC_TRANS").d("requesting semantic translation: ${semanticWord.text}")
+														val semanticResponse = translationRepository.request(
+															translationKitType,
+															visionResultTransaction.detectedLanguageCode,
+															targetLanguageCode,
+															semanticWord.text,
+															null
+														)
+														if (semanticResponse is TranslationResponse.Success) {
+															semanticSourceText = semanticWord.text
+															semanticResultText = semanticResponse.result.resultText
+															Timber.tag("SEMANTIC_TRANS").d("semantic result: $semanticSourceText → $semanticResultText")
+														}
+													}
+												}
+
+												val transaction = Transaction(
+													sourceLanguageCode = translationResponse.result.sourceLanguageCode,
+													targetLanguageCode = translationResponse.result.targetLanguageCode,
+													sourceText = pointerPositionedVisionText.representation,
+													translationKitType = translationResponse.result.translationKitType,
+													detectedLanguageCode = translationResponse.result.detectedLanguageCode,
+													correctionKitType = correctionKitType,
+													correctedText = correctedText,
+													resultText = translationResponse.result.resultText,
+													semanticSourceText = semanticSourceText,
+													semanticResultText = semanticResultText,
+												)
+												Timber.tag(TAG).d("translationRepository Translated transaction $transaction")
+
+												TranslationView.INSTANCE.cast(
+													applicationContext,
+													transaction,
+													pointerPositionedVisionText
+												)
+												pointerPositionedTranslationFlow.value = transaction
+											}
+
+											is TranslationResponse.Error -> {
+												Timber.tag(TAG).d("Response Error ${translationResponse.t}")
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+		}
+	}
 
     /**
      * 포인터가 머무는 위치의 번역 결과.
@@ -1166,13 +1258,13 @@ class TargetHandleViewModel(
     ) { visionText, translation, motionEvent, ttsStatus, dismissRunningCommand ->
         TranslationStateData(visionText, translation, motionEvent, ttsStatus, dismissRunningCommand)
     }.flatMapLatest { (visionText, translation, motionEvent, ttsStatus, dismissRunningCommand) ->
-//        Timber.tag(TAG).d("---------------------------------------------------")
-//        Timber.tag(TAG).d("motionEvent != MotionEvent.ACTION_UP : $motionEvent ${motionEvent != MotionEvent.ACTION_UP}")
-//        Timber.tag(TAG).d("visionText != null : ${visionText != null}")
-//        Timber.tag(TAG).d("translation != null : ${translation != null}")
-//        Timber.tag(TAG).d("ttsStatus : $ttsStatus")
-//        Timber.tag(TAG).d("visionText.representation == translation.sourceText : ${visionText?.representation == translation?.sourceText}")
-//        Timber.tag(TAG).d("dismissRunningCommand : $dismissRunningCommand")
+		//        Timber.tag(TAG).d("---------------------------------------------------")
+		//        Timber.tag(TAG).d("motionEvent != MotionEvent.ACTION_UP : $motionEvent ${motionEvent != MotionEvent.ACTION_UP}")
+		//        Timber.tag(TAG).d("visionText != null : ${visionText != null}")
+		//        Timber.tag(TAG).d("translation != null : ${translation != null}")
+		//        Timber.tag(TAG).d("ttsStatus : $ttsStatus")
+		//        Timber.tag(TAG).d("visionText.representation == translation.sourceText : ${visionText?.representation == translation?.sourceText}")
+		//        Timber.tag(TAG).d("dismissRunningCommand : $dismissRunningCommand")
 
         if (motionEvent == null) {
             emptyFlow()
@@ -1208,14 +1300,14 @@ class TargetHandleViewModel(
         else {
             // TargetHandle 위치의 텍스트 번역이 된 경우
             if (
-                visionText != null &&
-                translation != null &&
-                visionText.representation == translation.sourceText
+              visionText != null &&
+              translation != null &&
+              visionText.representation == translation.sourceText
             ) {
                 // TTS 재생 중 이라면 stop.
                 if (ttsStatus == TTSStatus.Playing) {
                     // 여기에서 stopTTS() 를 하면 Automatic TTS playback 기능이 제대로 작동하지 않음
-//                    ttsRepository.stopTTS()
+					//                    ttsRepository.stopTTS()
                 }
                 // 번역 데이타를 emit.
                 flowOf(Pair(visionText, translation))
@@ -1298,8 +1390,8 @@ class TargetHandleViewModel(
 
     private fun collectPurchaseInducementInfo() {
         /*
-            remote config 에서 TRIAL_TIME_LIMIT_MINUTE 값을 수신,
-            TrialLimitInfo 에 무료체험 시간제한 정보를 저장
+         remote config 에서 TRIAL_TIME_LIMIT_MINUTE 값을 수신,
+         TrialLimitInfo 에 무료체험 시간제한 정보를 저장
          */
         viewModelScope.launch {
             remoteConfigRepository.remoteConfigFlow
@@ -1345,10 +1437,10 @@ class TargetHandleViewModel(
                     val trialCount = increaseTrialCount()
                     // 비구매자 번역 카운트 통계
                     if (
-                        trialCount == 100
-                        || trialCount == 200
-                        || trialCount == 300
-                        || trialCount == 500
+                           trialCount == 100
+                           || trialCount == 200
+                           || trialCount == 300
+                           || trialCount == 500
                     ) {
                         val hoursTaken = TrialLimitInfo.trialElapsedHours(applicationContext)
                         analyticsRepository.hoursTakenReport(trialCount, hoursTaken)
@@ -1405,8 +1497,8 @@ class TargetHandleViewModel(
         // 구매안내 페이지 이동
         SettingsActivity.purchaseInduce(applicationContext)
         // TextDetectMode 와 TranslationKitType 를 기본값으로 전환
-//        updateTextDetectMode(TextDetectMode.WORD)
-//        updateTranslationKitType(TranslationKitType.GOOGLE)
+		//        updateTextDetectMode(TextDetectMode.WORD)
+		//        updateTranslationKitType(TranslationKitType.GOOGLE)
     }
 
     init {
@@ -1434,10 +1526,3 @@ class TargetHandleViewModel(
         super.onCleared()
     }
 }
-
-
-
-
-
-
-
